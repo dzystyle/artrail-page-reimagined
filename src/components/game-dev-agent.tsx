@@ -5,6 +5,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ComposerAddMenu } from "@/components/composer-add-menu";
+import type { LibraryAsset } from "@/lib/asset-library";
 import type { CanvasReference } from "@/lib/canvas-references";
 import { assetUses, canReviewDevelopment, createDevelopmentBrief, type AssetUse, type DevelopmentBrief } from "@/lib/game-agent-handoff";
 
@@ -18,6 +20,8 @@ const commands = [
 type Props = { references: CanvasReference[]; onRemoveReference: (id: string) => void; onCanvas: () => void; onArt: () => void; onReplaceReferences: (references: CanvasReference[]) => void };
 export function GameDevAgent({ references, onRemoveReference, onCanvas, onArt, onReplaceReferences }: Props) {
   const [text, setText] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [libraryAssets, setLibraryAssets] = useState<LibraryAsset[]>([]);
   const [uses, setUses] = useState<Record<string, AssetUse>>({});
   const [briefs, setBriefs] = useState<DevelopmentBrief[]>([]);
   const [review, setReview] = useState<DevelopmentBrief | null>(null);
@@ -65,7 +69,12 @@ export function GameDevAgent({ references, onRemoveReference, onCanvas, onArt, o
         </div>)}
       </div>}
       <Textarea ref={input} aria-label="游戏开发需求" rows={3} value={text} onChange={event => setText(event.target.value)} placeholder="描述玩法、操作，以及这些资产如何用到游戏中…" className="min-h-24 resize-none border-0 bg-transparent p-0 text-sm shadow-none focus-visible:ring-0" />
+      {(files.length > 0 || libraryAssets.length > 0) && <div className="mb-2 flex flex-wrap gap-1.5" aria-label="开发需求附件">
+        {files.map((file, index) => <div key={`${file.name}-${index}`} className="flex max-w-full min-w-0 items-center gap-1 rounded-md bg-secondary pl-2 text-xs"><span className="min-w-0 truncate">{file.name}</span><Button type="button" variant="ghost" size="icon" className="size-6 shrink-0" aria-label={`移除 ${file.name}`} onClick={() => setFiles(list => list.filter((_, i) => i !== index))}><X /></Button></div>)}
+        {libraryAssets.map(asset => <div key={asset.id} className="flex max-w-full min-w-0 items-center gap-1 rounded-md bg-secondary pl-1 text-xs"><img src={asset.url} alt="" className="size-5 shrink-0 rounded object-cover" /><span className="min-w-0 truncate">{asset.name}</span><Button type="button" variant="ghost" size="icon" className="size-6 shrink-0" aria-label={`移除 ${asset.name}`} onClick={() => setLibraryAssets(list => list.filter(item => item.id !== asset.id))}><X /></Button></div>)}
+      </div>}
       <div className="mt-2 flex items-center gap-1">
+        <ComposerAddMenu compact side="top" onFiles={selected => setFiles(list => [...list, ...selected])} onLibrary={selected => setLibraryAssets(list => [...list, ...selected.filter(asset => !list.some(item => item.id === asset.id))])} />
         <Button type="button" variant="ghost" size="icon" className="size-8" title="引用画布资产" aria-label="引用画布资产" onClick={onCanvas}><AtSign className="size-4" /></Button>
         <Popover open={commandOpen} onOpenChange={setCommandOpen}><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-8" title="开发需求快捷项" aria-label="开发需求快捷项"><Slash className="size-4" /></Button></PopoverTrigger><PopoverContent side="top" align="start" className="w-64 p-1">{commands.map(command => <Button key={command.name} type="button" variant="ghost" className="h-auto w-full justify-start px-3 py-2 text-left text-xs" onClick={() => pickCommand(command.text)}>{command.name}</Button>)}</PopoverContent></Popover>
         <span className="flex-1" />

@@ -6,6 +6,17 @@ const hero = { id: "hero", name: "主角", kind: "角色", url: "/hero.png" };
 const props = { onRemoveReference: vi.fn(), onCanvas: vi.fn(), onArt: vi.fn(), onReplaceReferences: vi.fn() };
 afterEach(cleanup);
 describe("游戏开发交互", () => {
+  it("添加附件后可以移除且不改变开发需求", () => {
+    render(<GameDevAgent {...props} references={[]} />);
+    const input = screen.getByRole("textbox", { name: "游戏开发需求" });
+    fireEvent.change(input, { target: { value: "使用上传的素材" } });
+    const fileInput = screen.getByLabelText("添加附件", { selector: "input" });
+    fireEvent.change(fileInput, { target: { files: [new File(["asset"], "角色.png", { type: "image/png" })] } });
+    expect(screen.getByRole("button", { name: "移除 角色.png" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "移除 角色.png" }));
+    expect(screen.queryByRole("button", { name: "移除 角色.png" })).not.toBeInTheDocument();
+    expect(input).toHaveValue("使用上传的素材");
+  });
   it("没有美术资产时不能检查需求", () => {
     render(<GameDevAgent {...props} references={[]} />);
     fireEvent.change(screen.getByRole("textbox", { name: "游戏开发需求" }), { target: { value: "点击跳跃" } });
