@@ -275,6 +275,7 @@
 .home-game-remix { background: linear-gradient(135deg, var(--game-remix-start), var(--game-remix-end)); color: var(--game-preview-ink); }
 .workspace-nodes { position: relative; }
 .build-page-composer > div { margin-top: 0; margin-bottom: 0; }
+.build-page-composer-game > div { margin-top: 24px; margin-bottom: 32px; }
 .build-page-composer form {
   border-radius: 8px;
   border-color: color-mix(in oklch, var(--foreground) 18%, transparent);

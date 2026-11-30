@@ -10,7 +10,7 @@ type Char = { ch: string; hx: number; hy: number; x: number; y: number; vx: numb
 type Shot = { x: number; y: number; vx: number; vy: number; life: number };
 type Spark = { x: number; y: number; vx: number; vy: number; life: number };
 
-export function SkeetHero() {
+export function SkeetHero({ height = 380 }: { height?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [score, setScore] = useState(0);
   const { theme } = useTheme();
@@ -115,10 +115,10 @@ export function SkeetHero() {
     };
     loop();
     return () => { cancelAnimationFrame(raf); ro.disconnect(); cv.removeEventListener("pointermove", move); cv.removeEventListener("pointerdown", down); cv.removeEventListener("pointerleave", leave); };
-  }, [theme]);
+  }, [theme, height]);
   return <div className="relative">
     <h2 className="sr-only">把你的想法，一键开玩。</h2>
     <p role="status" className="sr-only">SKEET SHOT 得分 {score}</p>
-    <canvas ref={ref} aria-label="文字射击小游戏：瞄准文字让它掉落，点击开炮击中它，点击底部移动炮台" className="block h-[380px] w-full cursor-none touch-none text-foreground" />
+    <canvas ref={ref} style={{ height }} aria-label="文字射击小游戏：瞄准文字让它掉落，点击开炮击中它，点击底部移动炮台" className="block w-full cursor-none touch-none text-foreground" />
   </div>;
 }

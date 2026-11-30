@@ -3,7 +3,7 @@ import type Phaser from "phaser";
 import { HERO_SUBTITLE, HERO_TITLE } from "@/lib/hero-game";
 import { useTheme } from "@/components/theme-provider";
 
-export function BrickBash() {
+export function BrickBash({ height = 380 }: { height?: number }) {
   const host = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
   const [status, setStatus] = useState("BRICK BASH 得分 0000 · 3条生命");
@@ -130,21 +130,21 @@ export function BrickBash() {
           }
         }
       }
-      game = new P.Game({ type: P.CANVAS, parent, width: Math.round(parent.clientWidth * resolution), height: Math.round(380 * resolution), transparent: true, scene: BrickScene, physics: { default: "arcade", arcade: { gravity: { x: 0, y: 0 } } }, audio: { noAudio: true } });
+      game = new P.Game({ type: P.CANVAS, parent, width: Math.round(parent.clientWidth * resolution), height: Math.round(height * resolution), transparent: true, scene: BrickScene, physics: { default: "arcade", arcade: { gravity: { x: 0, y: 0 } } }, audio: { noAudio: true } });
       let width = parent.clientWidth;
       observer = new ResizeObserver(() => {
         if (!game || width === parent.clientWidth) return;
         width = parent.clientWidth;
-        game.scale.resize(Math.round(width * resolution), Math.round(380 * resolution));
+        game.scale.resize(Math.round(width * resolution), Math.round(height * resolution));
         game.scene.scenes.forEach(scene => scene.scene.restart());
       });
       observer.observe(parent);
     });
     return () => { disposed = true; observer?.disconnect(); game?.destroy(true); };
-  }, [theme]);
+  }, [theme, height]);
   return <div className="relative">
     <h2 className="sr-only">BRICK BASH 文字打砖块</h2>
     <p role="status" className="sr-only">{status}</p>
-    <div ref={host} role="application" aria-label="文字打砖块：移动鼠标或滑动控制挡板，左右方向键移动，结束后点击重玩" className="h-[380px] w-full touch-none text-foreground [&_canvas]:block [&_canvas]:!h-[380px] [&_canvas]:!w-full" />
+    <div ref={host} style={{ height }} role="application" aria-label="文字打砖块：移动鼠标或滑动控制挡板，左右方向键移动，结束后点击重玩" className="w-full touch-none text-foreground [&_canvas]:block [&_canvas]:!h-full [&_canvas]:!w-full" />
   </div>;
 }

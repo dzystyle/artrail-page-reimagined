@@ -71,8 +71,8 @@ function BuildPage() {
         <BuildPrdDialog />
       </header>
       <div className={story ? "mx-auto max-w-[1200px] px-5 pb-14 sm:px-10" : "mx-auto max-w-[1240px] px-5 pb-14 sm:px-8"}>
-        {!story && <RandomHeroGame />}
-        <section className={story ? "mx-auto max-w-[900px] pb-10 pt-12 sm:pb-14 sm:pt-16" : "mx-auto max-w-[800px] pt-6"}>
+        {!story && <RandomHeroGame height={300} />}
+        <section className={story ? "mx-auto max-w-[1040px] pb-10 pt-12 sm:pb-14 sm:pt-16" : "mx-auto max-w-[1080px] pt-2"}>
           {story && <div className="mb-5 flex items-center justify-center gap-2 text-project-mint">
             <Clapperboard className="size-4" />
             <span className="text-[11px] font-medium">ArTrail / INTERACTIVE STORY</span>
@@ -80,7 +80,7 @@ function BuildPage() {
           <h1 className={story ? "text-center text-[30px] font-semibold leading-tight sm:text-[40px]" : "text-3xl font-semibold"}>{story ? "互动影游创作" : "构建游戏"}</h1>
           <p className={story ? "mt-4 text-center text-sm leading-6 text-muted-foreground sm:text-base" : "mt-2 text-sm text-muted-foreground"}>{story ? "描述你的故事，AI 帮你生成可玩的互动影游" : "从一个玩法开始，打造你的游戏世界"}</p>
           {story && <StoryFeatures />}
-          <div className={story ? "build-page-composer" : ""}>
+          <div className={story ? "build-page-composer" : "build-page-composer build-page-composer-game"}>
           <HomeComposer key={mode} simple types={buildCreationTypes} gameOnly={!story} scrollRoot={mainRef} baseGame={story ? null : baseGame} onRemoveBaseGame={() => setBaseGame(null)} seed={seed} initialType={story ? "互动故事" : "网页游戏"} onTypeChange={t => { if (t.name === "互动故事") void navigate({ to: "/build", search: { mode: "story" } }); else if (story) void navigate({ to: "/build", search: { mode: "build" } }); }} onCreate={story ? undefined : request => { void navigate({ to: "/game", search: { tab: "canvas", prompt: request.prompt, project: request.project } }); }} />
           </div>
         </section>
