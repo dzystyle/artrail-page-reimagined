@@ -22,6 +22,9 @@ import { generateAsset, generateCode, generateDesign, getGame, listGames, restor
 import { gameListKey, gameListOptions } from "@/lib/game-list";
 
 import { addCanvasReference, type CanvasReference } from "@/lib/canvas-references";
+import { mergeHandoffReferences } from "@/lib/game-agent-handoff";
+import { GamePrdDialog } from "@/components/game-prd-dialog";
+import { toast } from "sonner";
 
 const tabs = [{ id: "game", label: "Game", icon: Gamepad2 }, { id: "design", label: "Design", icon: FileText }, { id: "canvas", label: "Canvas", icon: Layers }, { id: "assets", label: "Assets", icon: Image }, { id: "code", label: "Code", icon: Code2 }, { id: "multiplayer", label: "多人游戏", icon: Swords }] as const;
 
@@ -31,7 +34,7 @@ export function GameWorkspace({ id, tab, onTab }: { id?: string | undefined; tab
   const fetchGame = useServerFn(getGame);
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({
-    queryKey: ["game", id], enabled: !!id, queryFn: () => fetchGame({ data: { id: id! } }),
+    queryKey: ["game", id], enabled: !!id, queryFn: () => { if (!id) throw new Error("缺少游戏 id"); return fetchGame({ data: { id } }); },
     refetchInterval: q => (busy(q.state.data?.game.status) ? 3000 : false),
   });
   const game = data?.game;
@@ -62,7 +65,6 @@ export function GameWorkspace({ id, tab, onTab }: { id?: string | undefined; tab
   const [chatOpen, setChatOpen] = useState(true);
   const [agent, setAgent] = useState<"art" | "dev">("art");
   const [referenceState, setReferenceState] = useState<{ gameId: string; art: CanvasReference[]; dev: CanvasReference[] }>({ gameId: "", art: [], dev: [] });
-  const references = referenceState.gameId === id ? referenceState[agent] : [];
   const addReference = (reference: CanvasReference) => {
     if (!id) return;
     setReferenceState(current => {
@@ -70,8 +72,17 @@ export function GameWorkspace({ id, tab, onTab }: { id?: string | undefined; tab
       return { ...scoped, [agent]: addCanvasReference(scoped[agent], reference) };
     });
     setChatOpen(true);
+    toast.success(`已引用到${agent === "art" ? "游戏美术" : "游戏开发"}：${reference.name}`);
   };
   const removeReference = (referenceId: string) => setReferenceState(current => ({ ...current, [agent]: current[agent].filter(item => item.id !== referenceId) }));
+  const artReferences = referenceState.gameId === id ? referenceState.art : [];
+  const devReferences = referenceState.gameId === id ? referenceState.dev : [];
+  const handoff = () => {
+    if (!id || !artReferences.length) return;
+    setReferenceState(current => ({ ...current, dev: mergeHandoffReferences(current.dev, current.art) }));
+    setAgent("dev"); setChatOpen(true);
+    toast.success(`已将 ${artReferences.length} 个美术引用交给游戏开发`);
+  };
   useEffect(() => { if (window.innerWidth < 1024) setChatOpen(false); }, []);
   const [assetKind, setAssetKind] = useState("全部");
   const [designEditOpen, setDesignEditOpen] = useState(false);
@@ -83,9 +94,10 @@ export function GameWorkspace({ id, tab, onTab }: { id?: string | undefined; tab
     return () => { active = false; };
   }, [id]);
   const shownDesign = withMoleLevels(id, localDesign && localDesign.id === id ? localDesign.design : game?.design);
-  const reviseM = useMutation({ mutationFn: (message: string) => revise({ data: { id: id!, message } }), onSettled: () => refresh() });
-  const restoreM = useMutation({ mutationFn: (messageId: string) => restore({ data: { id: id!, messageId } }), onSettled: () => refresh() });
-  const retryM = useMutation({ mutationFn: () => { running.current = null; return retry({ data: { id: id! } }); }, onSettled: () => refresh() });
+  const requireId = () => { if (!id) throw new Error("缺少游戏 id"); return id; };
+  const reviseM = useMutation({ mutationFn: (message: string) => revise({ data: { id: requireId(), message } }), onSettled: () => refresh() });
+  const restoreM = useMutation({ mutationFn: (messageId: string) => restore({ data: { id: requireId(), messageId } }), onSettled: () => refresh() });
+  const retryM = useMutation({ mutationFn: () => { running.current = null; return retry({ data: { id: requireId() } }); }, onSettled: () => refresh() });
 
   const download = (text: string, name: string) => { const url = URL.createObjectURL(new Blob([text], { type: "text/plain" })); const a = document.createElement("a"); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url); };
   const designMd = useMemo(() => shownDesign ? `# ${shownDesign.title}\n\n${shownDesign.summary}\n\n${shownDesign.sections.map(s => `## ${s.heading}\n${s.body}`).join("\n\n")}${levelsMarkdown(shownDesign.levels ?? [])}` : "", [shownDesign]);
@@ -100,9 +112,12 @@ export function GameWorkspace({ id, tab, onTab }: { id?: string | undefined; tab
 
   return <div className="flex h-dvh flex-col overflow-hidden bg-surface-deep text-foreground">
     <div className="relative flex min-h-0 flex-1">
-      {chatOpen && <aside aria-label="Agent 会话" className="absolute inset-y-0 left-0 z-20 flex w-full min-w-0 flex-col border-r border-border bg-background md:w-[360px] lg:static lg:w-[clamp(340px,27%,420px)] lg:shrink-0">
-        <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 text-sm font-medium"><Button asChild size="icon" variant="ghost" className="size-8 shrink-0"><Link to="/build" search={{ mode: "build" }} aria-label="返回构建"><ArrowLeft /></Link></Button><span className="flex shrink-0 items-center gap-2"><MessageSquare className="size-4" />对话</span><div role="tablist" aria-label="Agent 类型" className="flex shrink-0 rounded-lg bg-muted p-0.5 text-xs">{(["art","dev"] as const).map(k => <button key={k} role="tab" aria-selected={agent===k} onClick={() => setAgent(k)} className={`rounded-md px-2.5 py-1 ${agent===k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>{k==="art" ? "游戏美术" : "游戏开发"}</button>)}</div><span className="min-w-0 flex-1 truncate text-xs font-normal text-muted-foreground" title={game.title}>{game.title}</span><Button variant="ghost" size="icon" className="size-7 shrink-0" title="收起会话" aria-label="收起会话" onClick={() => setChatOpen(false)}><PanelLeftClose /></Button></div>
-        {agent === "dev" ? <GameDevAgent references={references} onRemoveReference={removeReference} /> : <>
+      <aside aria-label="Agent 会话" className={`${chatOpen ? "flex" : "hidden"} absolute inset-y-0 left-0 z-20 w-full min-w-0 flex-col border-r border-border bg-background md:w-[360px] lg:static lg:w-[clamp(340px,27%,420px)] lg:shrink-0`}>
+        <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 text-sm font-medium"><Button asChild size="icon" variant="ghost" className="size-8 shrink-0"><Link to="/build" search={{ mode: "build" }} aria-label="返回构建"><ArrowLeft /></Link></Button><span className="flex shrink-0 items-center gap-2"><MessageSquare className="size-4" />对话</span><span className="min-w-0 flex-1 truncate text-xs font-normal text-muted-foreground" title={game.title}>{game.title}</span><Button variant="ghost" size="icon" className="size-7 shrink-0" title="收起会话" aria-label="收起会话" onClick={() => setChatOpen(false)}><PanelLeftClose /></Button></div>
+        <div role="tablist" aria-label="Agent 类型" className="grid shrink-0 grid-cols-2 gap-1 border-b border-border p-2">{(["art", "dev"] as const).map(kind => <Button key={kind} id={`agent-tab-${kind}`} role="tab" aria-controls={`agent-panel-${kind}`} aria-selected={agent === kind} variant={agent === kind ? "secondary" : "ghost"} size="sm" className="gap-2 text-xs" onClick={() => setAgent(kind)} onKeyDown={event => { if (event.key === "ArrowRight" || event.key === "ArrowLeft") { event.preventDefault(); const next = kind === "art" ? "dev" : "art"; setAgent(next); document.getElementById(`agent-tab-${next}`)?.focus(); } }} tabIndex={agent === kind ? 0 : -1}>{kind === "art" ? <Image className="size-3.5" /> : <Code2 className="size-3.5" />}{kind === "art" ? "游戏美术" : "游戏开发"}</Button>)}</div>
+        <div key={`${id}-dev`} id="agent-panel-dev" role="tabpanel" aria-labelledby="agent-tab-dev" className={agent === "dev" ? "flex min-h-0 flex-1 flex-col" : "hidden"}><GameDevAgent references={devReferences} onRemoveReference={referenceId => setReferenceState(current => ({ ...current, dev: current.dev.filter(item => item.id !== referenceId) }))} onCanvas={() => { onTab("canvas"); if (window.innerWidth < 1024) setChatOpen(false); }} onArt={() => setAgent("art")} onReplaceReferences={items => setReferenceState(current => ({ ...current, gameId: id, dev: items }))} /></div>
+        <div key={`${id}-art`} id="agent-panel-art" role="tabpanel" aria-labelledby="agent-tab-art" className={agent === "art" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+        <div className="shrink-0 border-b border-border px-4 py-3"><p className="flex items-center gap-2 text-xs text-muted-foreground"><Sparkles className="size-4 text-primary" />游戏设计 · 整体页面 · 美术风格</p><div className="mt-2 flex gap-1">{[{ label: "游戏设计", view: "design" }, { label: "整体页面", view: "canvas" }, { label: "美术资产", view: "assets" }].map(item => <Button key={item.label} variant="ghost" size="sm" className="h-7 px-2 text-[11px]" onClick={() => { onTab(item.view as WorkspaceTab); if (window.innerWidth < 1024) setChatOpen(false); }}>{item.label}</Button>)}</div><Button variant="outline" size="sm" className="mt-2 h-8 w-full justify-between text-xs" disabled={!artReferences.length} onClick={handoff}><span className="flex items-center gap-2"><Layers className="size-3.5" />交给游戏开发{artReferences.length ? ` · ${artReferences.length}` : ""}</span><ArrowUp className="size-3.5 rotate-90" /></Button></div>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 text-sm [overflow-wrap:anywhere]">
           {(() => {
             const currentId = [...data.messages].reverse().find(x => x.code && x.code === game.code)?.id;
@@ -116,23 +131,23 @@ export function GameWorkspace({ id, tab, onTab }: { id?: string | undefined; tab
             {game.status === "error" && <p className="text-destructive">{game.error}</p>}
           </div>}
         </div>
-        <GameChatComposer key={id} references={references} onRemoveReference={removeReference} ready={game.status === "ready" && !reviseM.isPending} onSubmit={message => reviseM.mutate(message)} />
-        </>}
-      </aside>}
+        <GameChatComposer key={id} artWorkspace references={artReferences} onRemoveReference={removeReference} ready={game.status === "ready" && !reviseM.isPending} onSubmit={message => reviseM.mutate(message)} />
+        </div>
+      </aside>
       <main aria-label="游戏创作区域" className="relative z-0 flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
         <header aria-label="游戏创作工具栏" className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
           <div className={chatOpen ? "flex shrink-0 items-center gap-2 lg:hidden" : "flex min-w-0 shrink-0 items-center gap-2"}>{!chatOpen && <Button asChild size="icon" variant="ghost" className="size-8"><Link to="/build" search={{ mode: "build" }} aria-label="返回构建"><ArrowLeft /></Link></Button>}<Button variant="ghost" size="icon" className="size-8 shrink-0" aria-label="展开会话" title="展开会话" onClick={() => setChatOpen(true)}><PanelLeftOpen /></Button>{!chatOpen && <span className="hidden max-w-[180px] truncate text-sm font-medium xl:block">{game.title}</span>}</div>
           <nav aria-label="游戏工作区视图" className="flex min-w-0 flex-1 items-center overflow-x-auto [scrollbar-width:none]">{tabs.map(t => <Button key={t.id} variant={tab === t.id ? "secondary" : "ghost"} size="sm" className="h-7 shrink-0 gap-1.5 px-2 text-xs" aria-current={tab === t.id ? "page" : undefined} onClick={() => onTab(t.id)}><t.icon className="size-3.5" />{t.label}</Button>)}</nav>
           <span className="hidden shrink-0 2xl:inline">{status}</span>
-          <div className="flex shrink-0 items-center gap-2"><Button variant={tab === "settings" ? "secondary" : "outline"} size="icon" className="size-8 shrink-0" aria-label="游戏设置" title="设置" onClick={() => onTab("settings")}><Settings className="size-4" /></Button><Button size="sm" variant="secondary" disabled={!game.code} onClick={() => onTab("game")}><Play />试玩</Button></div>
+          <div className="flex shrink-0 items-center gap-1.5"><Button variant={tab === "settings" ? "secondary" : "outline"} size="icon" className="size-8 shrink-0" aria-label="游戏设置" title="设置" onClick={() => onTab("settings")}><Settings className="size-4" /></Button><Button size="sm" variant="secondary" disabled={!game.code} onClick={() => onTab("game")}><Play />试玩</Button><GamePrdDialog /></div>
         </header>
         {tab === "game" && (game.code ? <iframe key={game.updated_at} title={`${game.title} 试玩`} sandbox="allow-scripts allow-pointer-lock" srcDoc={game.code} className="min-h-0 w-full flex-1 border-0 bg-black" /> : pending(statusLabel[game.status] ?? ""))}
-        {tab === "canvas" && <GameAssetCanvas key={`${id}-canvas`} gameId={id} assets={assets} onReference={addReference} editingDesign={designEditOpen}>
+        {tab === "canvas" && <GameAssetCanvas key={`${id}-canvas`} gameId={id} assets={assets} onReference={reference => addReference(reference.id === "design" && shownDesign ? { ...reference, name: shownDesign.title, content: designMd } : reference)} editingDesign={designEditOpen}>
           <Button variant="ghost" aria-label="编辑游戏设计文档" disabled={!shownDesign} className="block h-auto w-full max-w-[320px] whitespace-normal rounded-lg border border-border bg-card p-3 text-left" onClick={() => setDesignEditOpen(true)}><span className="mb-3 flex items-center gap-2 text-xs text-muted-foreground"><FileText />游戏设计文档</span><span className="block space-y-2 rounded bg-surface-deep p-4 text-xs leading-relaxed">{shownDesign ? <><span className="block font-semibold">{shownDesign.title}</span><span className="line-clamp-6 block font-normal">{shownDesign.summary}</span><span className="block border-t border-border pt-2 text-muted-foreground">关卡配置表 · {shownDesign.levels?.length ?? 0} 关</span></> : <span className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-3 animate-spin" />撰写中…</span>}</span></Button>
         </GameAssetCanvas>}
         {tab === "design" && (shownDesign ? <div className="min-h-0 flex-1 overflow-y-auto"><div className="sticky top-0 flex justify-end gap-2 bg-background p-3"><Button variant="ghost" size="sm" onClick={() => setDesignEditOpen(true)}><FileText />编辑文档</Button><Button variant="ghost" size="icon" aria-label="下载设计文档" title="下载设计文档" onClick={() => download(designMd, "game-design.md")}><Download /></Button></div><article className="mx-auto max-w-[760px] px-6 pb-12"><h1 className="mb-3 text-2xl font-semibold">{shownDesign.title}</h1><p className="mb-8 text-sm text-muted-foreground">{shownDesign.summary}</p>{shownDesign.sections.map((s, i) => <section key={i} className="mb-8"><h2 className="mb-3 text-lg font-semibold">{i + 1}. {s.heading}</h2><p className="whitespace-pre-wrap text-sm leading-7 text-foreground/80">{s.body}</p></section>)}<GameLevelTable levels={shownDesign.levels ?? []} /></article></div> : pending(statusLabel["designing"] ?? ""))}
         {tab === "assets" && (assets.length ? <GameAssetCanvas key={`${id}-assets`} gameId={id} assets={assets} onReference={addReference} visibleKind={assetKind} filters={["全部", ...new Set(assets.map(a => a.kind))].map(k => <Button key={k} size="sm" variant={assetKind === k ? "secondary" : "ghost"} onClick={() => setAssetKind(k)}>{k}</Button>)} /> : pending(statusLabel["assets"] ?? ""))}
-        {tab === "code" && (game.code ? <div className="flex min-h-0 flex-1 flex-col"><div className="flex items-center justify-between border-b border-border px-4 py-2 text-xs"><span>index.html</span><Button variant="ghost" size="sm" onClick={() => download(game.code!, "index.html")}><Download />下载</Button></div><pre className="min-h-0 flex-1 overflow-auto p-4 text-xs leading-5"><code>{game.code}</code></pre></div> : pending(statusLabel["coding"] ?? ""))}
+        {tab === "code" && (game.code ? <div className="flex min-h-0 flex-1 flex-col"><div className="flex items-center justify-between border-b border-border px-4 py-2 text-xs"><span>index.html</span><Button variant="ghost" size="sm" onClick={() => { if (game.code) download(game.code, "index.html"); }}><Download />下载</Button></div><pre className="min-h-0 flex-1 overflow-auto p-4 text-xs leading-5"><code>{game.code}</code></pre></div> : pending(statusLabel["coding"] ?? ""))}
         {tab === "multiplayer" && <MultiplayerPanel />}
         {tab === "settings" && <GameSettings initialName={game.title} />}
       </main>

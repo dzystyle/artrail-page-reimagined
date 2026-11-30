@@ -55,3 +55,6 @@
 - [x] Reference clicked game canvas elements in the active art/development input; verify separate session-only lists, deduplication and removal in a real game.
 - [x] Add the reference-style creation updates dialog for game, interactive story and image/video models; verify navigation and desktop/mobile layouts.
 - [x] Refresh creation update imagery and verify direct build/story entry links in both themes and on mobile.
+- [x] 完善 /game 游戏美术与游戏开发的独立草稿、资产交接、用途配置与开发需求确认交互（不接入开发服务）。
+- [x] 在试玩旁加入可阅读、导航和下载的游戏工作区 PRD，明确技术边界与量化验收。
+- [x] 验证真实游戏的双助手协作、文档入口以及亮暗与手机布局。

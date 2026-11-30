@@ -13,9 +13,10 @@ import type { LibraryAsset } from "@/lib/asset-library";
 import { CanvasReferenceChips } from "@/components/canvas-reference-chips";
 import type { CanvasReference } from "@/lib/canvas-references";
 
-export function GameChatComposer({ ready, onSubmit, references = [], onRemoveReference = () => {} }: {
+export function GameChatComposer({ ready, onSubmit, references = [], onRemoveReference = () => {}, artWorkspace = false }: {
   ready: boolean; onSubmit: (message: string) => void;
   references?: CanvasReference[]; onRemoveReference?: (id: string) => void;
+  artWorkspace?: boolean;
 }) {
   const [draft, setDraft] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -40,7 +41,7 @@ export function GameChatComposer({ ready, onSubmit, references = [], onRemoveRef
       setDraft("");
     }}>
       <CanvasReferenceChips references={references} onRemove={onRemoveReference} />
-      <Textarea aria-label="游戏修改需求" placeholder={ready ? "描述你想修改的内容…" : "游戏生成完成后可继续修改"} value={draft} onChange={event => setDraft(event.target.value)} className="h-24 resize-none border-0 p-0 shadow-none focus-visible:ring-0" />
+      <Textarea aria-label="游戏修改需求" placeholder={ready ? (artWorkspace ? "描述游戏设计、整体页面或美术风格…" : "描述你想修改的内容…") : "游戏生成完成后可继续修改"} value={draft} onChange={event => setDraft(event.target.value)} className="h-24 resize-none border-0 p-0 shadow-none focus-visible:ring-0" />
       {skill && <div className="mb-2 flex min-w-0 items-center gap-1 rounded-md border border-border p-1 text-xs"><img src={skill.image} alt="" className="size-6 shrink-0 rounded object-cover" /><span className="min-w-0 flex-1 truncate" title={skill.name}>{skill.name}</span><Button type="button" variant="ghost" size="icon" className="size-6 shrink-0" aria-label={`移除 ${skill.name}`} onClick={() => setSkill(null)}><X /></Button></div>}
       {(files.length > 0 || libraryAssets.length > 0) && <div className="mb-2 flex flex-wrap gap-1.5">
         {files.map((file, index) => <div key={`${file.name}-${index}`} className="flex max-w-full min-w-0 items-center gap-1 rounded-md bg-secondary pl-2 text-xs"><span className="min-w-0 truncate">{file.name}</span><Button type="button" variant="ghost" size="icon" className="size-6 shrink-0" aria-label={`移除 ${file.name}`} onClick={() => setFiles(list => list.filter((_, i) => i !== index))}><X /></Button></div>)}
@@ -66,6 +67,7 @@ export function GameChatComposer({ ready, onSubmit, references = [], onRemoveRef
         <Button type="submit" size="icon" aria-label="发送修改需求" disabled={!draft.trim() || !ready} className="size-7 shrink-0 rounded-full"><ArrowUp /></Button>
       </div>
       {voice.error && <p role="alert" className="mt-2 text-xs text-destructive">{voice.error}</p>}
+      {artWorkspace && references.length > 0 && <p className="mt-2 border-t border-border pt-2 text-[11px] text-muted-foreground">画布引用仅作草稿参考，尚未参与生成调用</p>}
     </form>
   </>;
 }

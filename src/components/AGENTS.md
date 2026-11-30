@@ -1,0 +1,2 @@
+- Keep game art/development drafts and references independently mounted and scoped to a game; explicit handoff copies references without changing canvas data. Why: switching must not lose work or silently modify assets.
+- Development brief review and confirmation are session-only UI snapshots, never generation calls; the game PRD uses one browser-safe source for reading and export. Why: interaction delivery must not imply an unconnected development service executes.
