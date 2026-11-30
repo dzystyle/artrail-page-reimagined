@@ -6,6 +6,24 @@ const hero = { id: "hero", name: "主角", kind: "角色", url: "/hero.png" };
 const props = { onRemoveReference: vi.fn(), onCanvas: vi.fn(), onArt: vi.fn(), onReplaceReferences: vi.fn() };
 afterEach(cleanup);
 describe("游戏开发交互", () => {
+  it("斜杠筛选后选择技能只替换命令片段，保留前后需求", () => {
+    render(<GameDevAgent {...props} references={[]} />);
+    const input = screen.getByRole("textbox", { name: "游戏开发需求" });
+    fireEvent.change(input, { target: { value: "制作主角 /image 后续要求", selectionStart: 11 } });
+    fireEvent.click(screen.getByRole("option", { name: /aigc-image/ }));
+    expect(input).toHaveValue("制作主角 /aigc-image  后续要求");
+  });
+  it("输入斜杠可用方向键与回车填入，Escape不改变输入", () => {
+    render(<GameDevAgent {...props} references={[]} />);
+    const input = screen.getByRole("textbox", { name: "游戏开发需求" });
+    fireEvent.change(input, { target: { value: "/" } });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(input).toHaveValue("/aigc-image ");
+    fireEvent.change(input, { target: { value: "/goal" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input).toHaveValue("/goal");
+  });
   it("添加附件后可以移除且不改变开发需求", () => {
     render(<GameDevAgent {...props} references={[]} />);
     const input = screen.getByRole("textbox", { name: "游戏开发需求" });

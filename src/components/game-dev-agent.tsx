@@ -1,20 +1,20 @@
-import { useRef, useState } from "react";
-import { ArrowUp, AtSign, Check, ChevronRight, FileText, Layers, Pencil, Slash, X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowUp, AtSign, Check, ChevronRight, Clipboard, FileText, Layers, Pencil, Slash, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ComposerAddMenu } from "@/components/composer-add-menu";
 import type { LibraryAsset } from "@/lib/asset-library";
 import type { CanvasReference } from "@/lib/canvas-references";
 import { assetUses, canReviewDevelopment, createDevelopmentBrief, type AssetUse, type DevelopmentBrief } from "@/lib/game-agent-handoff";
 
 const commands = [
-  { name: "玩法与规则", text: "游戏的核心玩法、胜负条件与关卡目标：" },
-  { name: "操作与反馈", text: "玩家操作方式、碰撞反馈与失败重试：" },
-  { name: "资产应用", text: "请按指定用途使用引用资产，保持原有美术风格。应用要求：" },
-  { name: "页面与界面", text: "开始页、游戏内界面和结算页的布局与切换：" },
+  { name: "/goal", label: "", group: "命令", description: "keep working until an objective is met [pause|resume|clear]" },
+  { name: "/aigc-image", label: "图片生成", group: "技能", description: "生成二维静态图片、UI 位图，支持参考图生成、图片去背与静态图集编辑。" },
+  { name: "/aigc-model", label: "3D 模型生成", group: "技能", description: "根据文字或参考图片生成独立模型，支持 GLB 模型检索、导入与场景搭建。" },
+  { name: "/aigc-sprite-animation", label: "序列帧动画生成", group: "技能", description: "制作或编辑游戏序列帧动画，从图片、视频、已有帧或 atlas 出发组合生成。" },
+  { name: "/aigc-video", label: "视频生成", group: "技能", description: "生成独立视频文件，用于游戏短片、过场、动态素材与展示视频。" },
 ];
 
 type Props = { references: CanvasReference[]; onRemoveReference: (id: string) => void; onCanvas: () => void; onArt: () => void; onReplaceReferences: (references: CanvasReference[]) => void };
@@ -27,9 +27,32 @@ export function GameDevAgent({ references, onRemoveReference, onCanvas, onArt, o
   const [review, setReview] = useState<DevelopmentBrief | null>(null);
   const [editing, setEditing] = useState<DevelopmentBrief | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState("");
+  const [commandRange, setCommandRange] = useState<{ start: number; end: number } | null>(null);
+  const [activeCommand, setActiveCommand] = useState(0);
+  const menuId = useId();
+  const menu = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const historyEnd = useRef<HTMLDivElement>(null);
-  const pickCommand = (value: string) => { setText(current => current ? `${current}\n${value}` : value); setCommandOpen(false); input.current?.focus(); };
+  const filteredCommands = commands.filter(command => `${command.name} ${command.label}`.toLowerCase().includes(commandQuery.toLowerCase()));
+  const detectCommand = (value: string, cursor: number) => {
+    const match = /(?:^|\s)(\/[^\s/]*)$/.exec(value.slice(0, cursor));
+    const token = match?.[1];
+    setCommandOpen(!!token);
+    setCommandQuery(token?.slice(1) ?? "");
+    setCommandRange(token ? { start: cursor - token.length, end: cursor } : null);
+    setActiveCommand(0);
+  };
+  const pickCommand = (value: string) => {
+    const start = commandRange?.start ?? input.current?.selectionStart ?? text.length;
+    const end = commandRange?.end ?? start;
+    setText(`${text.slice(0, start)}${value} ${text.slice(end)}`);
+    setCommandOpen(false);
+    requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(start + value.length + 1, start + value.length + 1); });
+  };
+  useEffect(() => {
+    if (commandOpen) menu.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
+  }, [activeCommand, commandOpen, commandQuery]);
   const confirm = () => {
     if (!review) return;
     setBriefs(current => [...current, review]); setReview(null); setText("");
@@ -51,7 +74,17 @@ export function GameDevAgent({ references, onRemoveReference, onCanvas, onArt, o
       </section>)}
       <div ref={historyEnd} />
     </div>
-    <form aria-label="游戏开发需求输入框" className="m-3 shrink-0 rounded-lg border border-border bg-card p-3 focus-within:border-ring" onSubmit={event => { event.preventDefault(); if (canReviewDevelopment(text, references)) setReview(createDevelopmentBrief(text, references, uses)); }}>
+    <form aria-label="游戏开发需求输入框" className="relative m-3 shrink-0 rounded-lg border border-border bg-card p-3 focus-within:border-ring" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setCommandOpen(false); }} onSubmit={event => { event.preventDefault(); if (canReviewDevelopment(text, references)) setReview(createDevelopmentBrief(text, references, uses)); }}>
+      {commandOpen && <div ref={menu} id={menuId} role="listbox" aria-label="命令与技能" className="absolute inset-x-0 bottom-full z-30 mb-2 max-h-[min(420px,45dvh)] overflow-y-auto rounded-lg border border-border bg-popover py-1 text-popover-foreground shadow-lg">
+        {filteredCommands.map((command, index) => <div key={command.name}>
+          {(index === 0 || filteredCommands[index - 1]?.group !== command.group) && <p className="px-3 py-2 text-xs font-medium text-muted-foreground">{command.group}</p>}
+          <Button type="button" role="option" id={`${menuId}-${index}`} aria-selected={activeCommand === index} variant="ghost" className={`h-auto w-full items-start justify-start gap-2 rounded-none border-l-2 px-3 py-3 text-left ${activeCommand === index ? "border-primary bg-accent text-accent-foreground" : "border-transparent"}`} onMouseDown={event => event.preventDefault()} onMouseEnter={() => setActiveCommand(index)} onClick={() => pickCommand(command.name)}>
+            {command.group === "命令" ? <Zap className="mt-0.5 size-4 shrink-0 text-primary" /> : <Clipboard className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
+            <span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium"><span className="text-primary">/</span>{command.name.slice(1)}{command.label && <>[<span className="text-primary">{command.label}</span>]</>}</span><span className="mt-1 block truncate text-xs font-normal text-muted-foreground" title={command.description}>{command.description}</span></span>
+          </Button>
+        </div>)}
+        {!filteredCommands.length && <p className="px-3 py-5 text-sm text-muted-foreground">没有匹配的命令或技能</p>}
+      </div>}
       {references.length > 0 && <div aria-label="开发资产引用" className="mb-3 max-h-44 space-y-2 overflow-y-auto">
         <div className="flex items-center justify-between text-[11px] text-muted-foreground"><span>应用资产 · {references.length}</span><Button type="button" variant="ghost" size="sm" className="h-5 px-1 text-[11px]" onClick={onCanvas}><AtSign className="size-3" />添加</Button></div>
         {references.map(item => <div key={item.id} className="flex min-w-0 items-center gap-2 rounded-md bg-secondary/60 p-1.5">
@@ -61,7 +94,12 @@ export function GameDevAgent({ references, onRemoveReference, onCanvas, onArt, o
           <Button type="button" variant="ghost" size="icon" className="size-6 shrink-0" aria-label={`移除画布引用：${item.name}`} onClick={() => onRemoveReference(item.id)}><X className="size-3" /></Button>
         </div>)}
       </div>}
-      <Textarea ref={input} aria-label="游戏开发需求" rows={3} value={text} onChange={event => setText(event.target.value)} placeholder="描述玩法、操作，以及这些资产如何用到游戏中…" className="min-h-24 resize-none border-0 bg-transparent p-0 text-sm shadow-none focus-visible:ring-0" />
+      <Textarea ref={input} aria-label="游戏开发需求" aria-controls={commandOpen ? menuId : undefined} aria-activedescendant={commandOpen && filteredCommands.length ? `${menuId}-${activeCommand}` : undefined} rows={3} value={text} onChange={event => { setText(event.target.value); detectCommand(event.target.value, event.target.selectionStart); }} onClick={event => detectCommand(event.currentTarget.value, event.currentTarget.selectionStart)} onKeyDown={event => {
+        if (!commandOpen || event.nativeEvent.isComposing) return;
+        if (event.key === "Escape") { event.preventDefault(); setCommandOpen(false); }
+        else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && filteredCommands.length) { event.preventDefault(); setActiveCommand(current => (current + (event.key === "ArrowDown" ? 1 : -1) + filteredCommands.length) % filteredCommands.length); }
+        else if (event.key === "Enter" || event.key === "Tab") { const command = filteredCommands[activeCommand]; if (command) { event.preventDefault(); pickCommand(command.name); } }
+      }} placeholder="描述玩法、操作，以及这些资产如何用到游戏中…" className="min-h-24 resize-none border-0 bg-transparent p-0 text-sm shadow-none focus-visible:ring-0" />
       {(files.length > 0 || libraryAssets.length > 0) && <div className="mb-2 flex flex-wrap gap-1.5" aria-label="开发需求附件">
         {files.map((file, index) => <div key={`${file.name}-${index}`} className="flex max-w-full min-w-0 items-center gap-1 rounded-md bg-secondary pl-2 text-xs"><span className="min-w-0 truncate">{file.name}</span><Button type="button" variant="ghost" size="icon" className="size-6 shrink-0" aria-label={`移除 ${file.name}`} onClick={() => setFiles(list => list.filter((_, i) => i !== index))}><X /></Button></div>)}
         {libraryAssets.map(asset => <div key={asset.id} className="flex max-w-full min-w-0 items-center gap-1 rounded-md bg-secondary pl-1 text-xs"><img src={asset.url} alt="" className="size-5 shrink-0 rounded object-cover" /><span className="min-w-0 truncate">{asset.name}</span><Button type="button" variant="ghost" size="icon" className="size-6 shrink-0" aria-label={`移除 ${asset.name}`} onClick={() => setLibraryAssets(list => list.filter(item => item.id !== asset.id))}><X /></Button></div>)}
@@ -69,7 +107,7 @@ export function GameDevAgent({ references, onRemoveReference, onCanvas, onArt, o
       <div className="mt-2 flex items-center gap-1">
         <ComposerAddMenu compact side="top" onFiles={selected => setFiles(list => [...list, ...selected])} onLibrary={selected => setLibraryAssets(list => [...list, ...selected.filter(asset => !list.some(item => item.id === asset.id))])} />
         <Button type="button" variant="ghost" size="icon" className="size-8" title="引用画布资产" aria-label="引用画布资产" onClick={onCanvas}><AtSign className="size-4" /></Button>
-        <Popover open={commandOpen} onOpenChange={setCommandOpen}><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-8" title="开发需求快捷项" aria-label="开发需求快捷项"><Slash className="size-4" /></Button></PopoverTrigger><PopoverContent side="top" align="start" className="w-64 p-1">{commands.map(command => <Button key={command.name} type="button" variant="ghost" className="h-auto w-full justify-start px-3 py-2 text-left text-xs" onClick={() => pickCommand(command.text)}>{command.name}</Button>)}</PopoverContent></Popover>
+        <Button type="button" variant="ghost" size="icon" className="size-8" title="命令与技能" aria-label="命令与技能" aria-expanded={commandOpen} onClick={() => { const cursor = input.current?.selectionStart ?? text.length; detectCommand(text, cursor); setCommandOpen(!commandOpen); input.current?.focus(); }}><Slash className="size-4" /></Button>
         <span className="flex-1" />
         <Button type="submit" size="sm" className="gap-1.5 text-xs" disabled={!canReviewDevelopment(text, references)}><ArrowUp className="size-3.5" />检查开发需求</Button>
       </div>
