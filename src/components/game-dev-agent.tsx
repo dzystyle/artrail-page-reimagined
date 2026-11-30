@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ArrowUp, AtSign, Check, ChevronRight, Code2, FileText, Layers, Pencil, Slash, X } from "lucide-react";
+import { ArrowUp, AtSign, Check, ChevronRight, FileText, Layers, Pencil, Slash, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -36,19 +36,12 @@ export function GameDevAgent({ references, onRemoveReference, onCanvas, onArt, o
     requestAnimationFrame(() => historyEnd.current?.scrollIntoView({ block: "nearest" }));
   };
   return <div className="flex min-h-0 flex-1 flex-col">
-    <div className="shrink-0 border-b border-border px-4 py-3">
-      <p className="flex items-center gap-2 text-xs text-muted-foreground"><Code2 className="size-4 text-primary" />美术资产应用 · 玩法与页面开发</p>
-      <ol aria-label="开发需求步骤" className="mt-3 flex items-center justify-between text-xs">
-        {[{ name: "资产", done: references.length > 0 }, { name: "需求", done: !!text.trim() }, { name: "确认", done: briefs.length > 0 }].map((step, index) => <li key={step.name} className="flex items-center gap-1.5"><span className={`grid size-5 place-items-center rounded-full ${step.done ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{step.done ? <Check className="size-3" /> : index + 1}</span><span className={step.done ? "text-foreground" : "text-muted-foreground"}>{step.name}</span>{index < 2 && <ChevronRight className="ml-1 size-3 text-muted-foreground" />}</li>)}
-      </ol>
-    </div>
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5">
       {!briefs.length && <section className="py-3">
         <div className="mb-4 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary"><Layers className="size-5" /></div>
         <h2 className="text-lg font-semibold">让美术资产进入游戏</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">{references.length ? `已引用 ${references.length} 个资产，补充用途与玩法需求。` : "还没有引用资产。先选择游戏角色、场景或界面素材。"}</p>
         <div className="mt-4 flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" onClick={onCanvas}><AtSign className="size-4" />选择画布资产</Button><Button variant="ghost" size="sm" onClick={onArt}>返回游戏美术<ChevronRight className="size-3" /></Button></div>
-        <div className="mt-6 border-t border-border pt-4"><p className="mb-2 text-[11px] text-muted-foreground">开发需求</p><div className="grid grid-cols-2 gap-1">{commands.map(command => <Button key={command.name} variant="ghost" size="sm" className="justify-start px-2 text-xs" onClick={() => pickCommand(command.text)}><Code2 className="size-3.5 text-muted-foreground" />{command.name}</Button>)}</div></div>
       </section>}
       {briefs.map((brief, index) => <section key={brief.id} className="border-l-2 border-primary/40 pl-3">
         <div className="flex items-center gap-2 text-xs"><FileText className="size-3.5 text-primary" /><h3 className="font-medium">需求草稿 {index + 1}</h3><span className="ml-auto text-[11px] text-muted-foreground">未执行</span></div>
