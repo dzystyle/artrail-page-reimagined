@@ -171,6 +171,14 @@
   --image-new: oklch(0.62 0.14 165);
   --image-badge-foreground: oklch(1 0 0);
   --image-selection-foreground: oklch(1 0 0);
+  --tag-orange: oklch(0.74 0.16 60);
+  --tag-amber: oklch(0.83 0.13 85);
+  --tag-red: oklch(0.64 0.21 25);
+  --tag-green: oklch(0.7 0.17 150);
+  --tag-violet: oklch(0.62 0.2 295);
+  --tag-sky: oklch(0.72 0.12 230);
+  --tag-pink: oklch(0.7 0.18 350);
+  --tag-neutral: oklch(0.96 0 0);
 }
 
 .creation-update-dialog { background: var(--update-shade); }
@@ -214,6 +222,7 @@
   --build: oklch(0.5 0.17 250);
   --create: oklch(0.51 0.12 65);
   --surface-deep: oklch(0.97 0 0);
+  --tag-neutral: oklch(0.62 0 0);
 }
 :root.light .creation-update-shade {
   background: linear-gradient(180deg, color-mix(in oklab, var(--update-shade) 94%, transparent) 0%, color-mix(in oklab, var(--update-shade) 20%, transparent) 22%, color-mix(in oklab, var(--update-shade) 96%, transparent) 58%, var(--update-shade) 100%);
@@ -231,6 +240,14 @@
   --color-project-lilac: var(--project-lilac);
   --color-project-mint: var(--project-mint);
   --color-image-selection-foreground: var(--image-selection-foreground);
+  --color-tag-orange: var(--tag-orange);
+  --color-tag-amber: var(--tag-amber);
+  --color-tag-red: var(--tag-red);
+  --color-tag-green: var(--tag-green);
+  --color-tag-violet: var(--tag-violet);
+  --color-tag-sky: var(--tag-sky);
+  --color-tag-pink: var(--tag-pink);
+  --color-tag-neutral: var(--tag-neutral);
   --font-sans: "PingFang SC", -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
   --font-brand: "Libre Baskerville", Georgia, serif;
 }

@@ -13,13 +13,16 @@ import { AssetLibraryDialog } from "@/components/asset-library-dialog";
 import type { LibraryAsset } from "@/lib/asset-library";
 
 import type { CanvasReference } from "@/lib/canvas-references";
+import { CanvasTagContext, CanvasTagMenu, CanvasTagSummary, TagDot, type CanvasTagApi } from "@/components/canvas-tag-menu";
+import { createCanvasTag, defaultCanvasTags, knownTagIds, loadCanvasTags, matchesCanvasTagFilter, toggleCanvasTag, type CanvasTag, type CanvasTagFilter } from "@/lib/canvas-tags";
 
 type CanvasAsset = { id: string; name: string; kind: string; url: string };
 const tools = [{ name: "放大", icon: Expand }, { name: "去背景", icon: ScanFace }, { name: "扩图", icon: SquareUserRound }, { name: "消除笔", icon: Eraser }, { name: "编辑元素", icon: Layers }, { name: "编辑文字", icon: Type }, { name: "裁剪", icon: Crop }, { name: "调效果", icon: WandSparkles }, { name: "多角度", icon: Box }, { name: "快速切分", icon: Grid2X2 }];
 
-function ImageNode({ data, selected }: NodeProps<CanvasNode>) {
+function ImageNode({ id, data, selected }: NodeProps<CanvasNode>) {
+  const tagged = knownTagIds(data.tags, useContext(CanvasTagContext)?.tags ?? []).length > 0;
   return <div className="w-[260px]" aria-label={`画布素材：${data.name}`}>
-    <div className="mb-2 flex items-center justify-between gap-2 text-xs text-muted-foreground"><span className="truncate">{data.name}</span><span className="shrink-0 text-[10px]">{data.kind}</span></div>
+    <div className="mb-1 flex h-7 items-center gap-2 text-xs text-muted-foreground"><span className="min-w-0 flex-1 truncate">{data.name}</span>{tagged ? <CanvasTagSummary nodeTags={data.tags} /> : <span className="shrink-0 text-[10px]">{data.kind}</span>}<CanvasTagMenu nodeId={id} nodeName={data.name} nodeTags={data.tags} /></div>
     <div className="relative">
       <Button variant="ghost" aria-label={`选择资产：${data.name}`} aria-pressed={selected} className={`block aspect-square h-auto w-full rounded-none p-0 hover:bg-transparent ${selected ? "outline-2 outline-build" : ""}`}>
         {data.url ? <img draggable={false} src={data.url} alt={data.name} className={`size-full select-none object-contain transition-[filter] ${data.partial ? "blur-2xl" : "blur-0"}`} onLoad={event => { const image = event.currentTarget; data.onDimensions?.(`${image.naturalWidth} × ${image.naturalHeight}`); }} /> : <div className="flex size-full items-center justify-center bg-card"><Loader2 className="animate-spin text-muted-foreground" /></div>}
@@ -28,14 +31,16 @@ function ImageNode({ data, selected }: NodeProps<CanvasNode>) {
     </div>
   </div>;
 }
-function DocumentNode({ data, selected }: NodeProps<CanvasNode>) {
+function DocumentNode({ id, data, selected }: NodeProps<CanvasNode>) {
   return <div className={`w-[300px] rounded-lg border bg-card p-4 ${selected ? "border-build outline-1 outline-build" : "border-border"}`} aria-label={`画布文档：${data.name}`}>
-    <div className="mb-3 flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-2 text-sm font-medium"><FileText className="size-4 shrink-0 text-project-mint" /><span className="truncate">{data.name}</span></span><Button variant="ghost" size="icon" className="nodrag size-7" aria-label={`编辑文档：${data.name}`} title="编辑文档" onClick={data.onEdit}><Type /></Button></div>
+    <div className="mb-3 flex items-center justify-between gap-2"><span className="flex min-w-0 items-center gap-2 text-sm font-medium"><FileText className="size-4 shrink-0 text-project-mint" /><span className="truncate">{data.name}</span></span><span className="flex min-w-0 shrink-0 items-center gap-0.5"><CanvasTagSummary nodeTags={data.tags} dotsOnly /><CanvasTagMenu nodeId={id} nodeName={data.name} nodeTags={data.tags} /><Button variant="ghost" size="icon" className="nodrag size-7" aria-label={`编辑文档：${data.name}`} title="编辑文档" onClick={data.onEdit}><Type /></Button></span></div>
     <p className="line-clamp-10 min-h-20 whitespace-pre-wrap text-xs leading-6 text-muted-foreground">{data.content || ""}</p>
   </div>;
 }
 const DesignContext = createContext<ReactNode>(null);
-function DesignNode() { return <div className="w-[300px]">{useContext(DesignContext)}</div>; }
+function DesignNode({ id, data }: NodeProps<CanvasNode>) {
+  return <div className="w-[300px]"><div className="mb-1 flex h-7 items-center justify-end gap-2 text-xs text-muted-foreground"><CanvasTagSummary nodeTags={data.tags} /><CanvasTagMenu nodeId={id} nodeName="游戏设计文档" nodeTags={data.tags} /></div>{useContext(DesignContext)}</div>;
+}
 const nodeTypes = { image: ImageNode, document: DocumentNode, design: DesignNode };
 
 type CanvasProps = { gameId: string; assets: CanvasAsset[]; children?: ReactNode; filters?: ReactNode; visibleKind?: string; editingDesign?: boolean; selectionRequest?: number; onReference?: (reference: CanvasReference) => void };
@@ -57,6 +62,9 @@ function CanvasWorkspace({ gameId, assets, children, filters, visibleKind = "全
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   const [layerQuery, setLayerQuery] = useState("");
+  const [tags, setTags] = useState<CanvasTag[]>(defaultCanvasTags);
+  const [layerTag, setLayerTag] = useState<CanvasTagFilter>("all");
+  const [tagMenuOpen, setTagMenuOpen] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const latest = useRef(nodes);
   const removedIds = useRef<string[]>([]);
@@ -69,6 +77,7 @@ function CanvasWorkspace({ gameId, assets, children, filters, visibleKind = "全
       if (!active) return;
       const initial = Array.isArray(saved) ? saved : saved?.nodes ?? [];
       removedIds.current = Array.isArray(saved) ? [] : saved?.removedIds ?? [];
+      setTags(loadCanvasTags(Array.isArray(saved) ? undefined : saved?.tags));
       const withDesign: CanvasNode[] = children && !removedIds.current.includes("design") && !initial.some(n => n.id === "design") ? [{ id: "design", type: "design", position: { x: 0, y: 0 }, data: { name: gameId, kind: "设计" } }, ...initial] : initial;
       setNodes(mergeCanvasAssets(withDesign, assets, !!children, removedIds.current));
       setReady(true);
@@ -80,14 +89,15 @@ function CanvasWorkspace({ gameId, assets, children, filters, visibleKind = "全
     if (!ready || !selectionRequest) return;
     setLayersOpen(true);
     setLayerQuery("");
+    setLayerTag("all");
     setHand(false);
     void fitView({ padding: 0.25, maxZoom: 1 });
   }, [selectionRequest, ready, fitView]);
   useEffect(() => {
     if (!ready) return;
-    const timer = window.setTimeout(() => { void set(storageKey, { nodes: storedCanvasNodes(nodes), removedIds: removedIds.current }).catch(() => setStorageError("本机保存失败，请勿刷新页面。")); }, 250);
+    const timer = window.setTimeout(() => { void set(storageKey, { nodes: storedCanvasNodes(nodes), removedIds: removedIds.current, tags }).catch(() => setStorageError("本机保存失败，请勿刷新页面。")); }, 250);
     return () => window.clearTimeout(timer);
-  }, [nodes, ready, storageKey]);
+  }, [nodes, tags, ready, storageKey]);
 
   const openEditor = (kind: "image" | "document", id?: string) => {
     const node = nodes.find(n => n.id === id);
@@ -134,7 +144,28 @@ function CanvasWorkspace({ gameId, assets, children, filters, visibleKind = "全
   const displayNodes = nodes.map(node => ({ ...node, hidden: (node.type === "design" && !children) || (visibleKind !== "全部" && node.data.kind !== visibleKind), data: { ...node.data, onEdit: () => openEditor("document", node.id), onDimensions: (value: string) => { if (latest.current.find(n => n.id === node.id)?.data.dimensions !== value) setNodes(current => current.map(n => n.id === node.id ? { ...n, data: { ...n.data, dimensions: value } } : n)); } } }));
   const layers = displayNodes.filter(node => !node.hidden);
   const layerName = (node: CanvasNode) => node.type === "design" ? "游戏设计文档" : node.data.name;
-  const filteredLayers = layers.filter(node => layerName(node).toLowerCase().includes(layerQuery.trim().toLowerCase()));
+  const filteredLayers = layers.filter(node => layerName(node).toLowerCase().includes(layerQuery.trim().toLowerCase()) && matchesCanvasTagFilter(node.data.tags, tags, layerTag));
+  const tagCount = (filter: CanvasTagFilter) => layers.filter(node => matchesCanvasTagFilter(node.data.tags, tags, filter)).length;
+  // Only categories in use (plus the active one) appear as chips, so seven empty defaults never crowd the panel.
+  const tagFilters = [{ id: "all", name: "全部" }, ...tags.filter(tag => tag.id === layerTag || tagCount(tag.id) > 0), { id: "untagged", name: "未分类" }];
+  const setNodeTags = (nodeId: string, update: (current: string[]) => string[]) => setNodes(current => current.map(node => node.id === nodeId ? { ...node, data: { ...node.data, tags: update(knownTagIds(node.data.tags, tags)) } } : node));
+  const tagApi: CanvasTagApi = {
+    tags,
+    toggle: (nodeId, tagId) => setNodeTags(nodeId, current => toggleCanvasTag(current, tagId)),
+    create: (nodeId, name, color) => {
+      const result = createCanvasTag(tags, name, color, `custom-${crypto.randomUUID()}`);
+      if ("error" in result) return result.error;
+      setTags(result.tags);
+      setNodes(current => current.map(node => node.id === nodeId ? { ...node, data: { ...node.data, tags: [...knownTagIds(node.data.tags, tags), result.tag.id] } } : node));
+      return null;
+    },
+    remove: tagId => {
+      setTags(current => current.filter(tag => tag.id !== tagId));
+      setNodes(current => current.map(node => node.data.tags?.includes(tagId) ? { ...node, data: { ...node.data, tags: node.data.tags.filter(id => id !== tagId) } } : node));
+      if (layerTag === tagId) setLayerTag("all");
+    },
+    onMenuOpenChange: setTagMenuOpen,
+  };
   const referenceNode = (node: CanvasNode) => {
     if (node.data.partial || (node.type === "image" && !node.data.url)) return;
     onReference?.({ id: node.id, name: layerName(node), kind: node.data.kind, ...(node.data.url ? { url: node.data.url } : {}), ...(node.data.content !== undefined ? { content: node.data.content } : {}) });
@@ -147,24 +178,27 @@ function CanvasWorkspace({ gameId, assets, children, filters, visibleKind = "全
     void fitView({ nodes: [{ id }], padding: 0.65, maxZoom: 1, duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300 });
   };
 
-  return <div ref={host} className="game-flow relative flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-deep" aria-label="游戏资产画布">
+  return <CanvasTagContext.Provider value={tagApi}><div ref={host} className="game-flow relative flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-deep" aria-label="游戏资产画布">
     {filters && <div className="z-10 flex shrink-0 flex-wrap gap-1 border-b border-border bg-background px-4 py-2">{filters}</div>}
     {storageError && <p role="alert" className="absolute inset-x-4 top-20 z-30 bg-popover p-2 text-xs text-destructive">{storageError}</p>}
     {selected && <div role="toolbar" aria-label="图片工具" className={`absolute right-3 z-20 flex items-center gap-1 overflow-x-auto rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg ${layersOpen ? "left-3 bottom-20 sm:bottom-auto sm:left-[316px]" : "left-3"} ${filters ? "top-16" : "top-3"} ${layersOpen ? "max-sm:top-auto" : ""}`}>
       {tools.map(tool => <Button key={tool.name} variant="ghost" size="sm" aria-disabled="true" title={`${tool.name}（仅展示）`} className="h-10 shrink-0 gap-2 px-3"><tool.icon />{tool.name}</Button>)}<span className="mx-1 h-7 shrink-0 border-l border-border" /><Button variant="ghost" size="icon" aria-label="下载图片" aria-disabled="true" title="下载图片（仅展示）" className="shrink-0"><Download /></Button><Button variant="ghost" size="icon" aria-label="删除图片" aria-disabled="true" title="删除图片（仅展示）" className="shrink-0 text-destructive"><Trash2 /></Button>
     </div>}
-    <div className="min-h-0 flex-1">{ready && <ReactFlow nodes={displayNodes} edges={[]} nodeTypes={nodeTypes} onNodeClick={(_, node) => referenceNode(node)} onNodesChange={onNodesChange} nodesDraggable={!hand} panOnDrag={hand ? true : [1, 2]} selectionOnDrag={!hand} deleteKeyCode={editor || libraryOpen || editingDesign ? null : ["Delete", "Backspace"]} onBeforeDelete={async ({ nodes: deleting }) => ({ nodes: deleting.filter(node => !node.hidden && !node.data.partial), edges: [] })} onNodesDelete={deleting => {
+    <div className="min-h-0 flex-1">{ready && <ReactFlow nodes={displayNodes} edges={[]} nodeTypes={nodeTypes} onNodeClick={(_, node) => referenceNode(node)} onNodesChange={onNodesChange} nodesDraggable={!hand} panOnDrag={hand ? true : [1, 2]} selectionOnDrag={!hand} deleteKeyCode={editor || libraryOpen || editingDesign || tagMenuOpen ? null : ["Delete", "Backspace"]} onBeforeDelete={async ({ nodes: deleting }) => ({ nodes: deleting.filter(node => !node.hidden && !node.data.partial), edges: [] })} onNodesDelete={deleting => {
       const ids = deleting.map(node => node.id);
       removedIds.current = Array.from(new Set([...removedIds.current, ...ids]));
-      void set(storageKey, { nodes: storedCanvasNodes(latest.current.filter(node => !ids.includes(node.id))), removedIds: removedIds.current }).catch(() => setStorageError("本机保存失败，请勿刷新页面。"));
+      void set(storageKey, { nodes: storedCanvasNodes(latest.current.filter(node => !ids.includes(node.id))), removedIds: removedIds.current, tags }).catch(() => setStorageError("本机保存失败，请勿刷新页面。"));
     }} fitView fitViewOptions={{ padding: 0.25, maxZoom: 1 }} minZoom={0.15} maxZoom={2.5} proOptions={{ hideAttribution: true }}><Background variant={BackgroundVariant.Dots} gap={22} size={1} /></ReactFlow>}</div>
     <CanvasAddMenu onCreate={kind => { if (kind === "library") setLibraryOpen(true); else openEditor(kind); }} hand={hand} onHand={setHand} onFit={() => void fitView({ padding: 0.25, maxZoom: 1 })} />
     {layersOpen ? <aside aria-label="图层面板" className={`absolute bottom-20 left-3 z-20 flex w-[min(292px,calc(100%-24px))] flex-col overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg sm:bottom-3 ${filters ? "top-16" : "top-3"}`}>
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4"><Layers className="size-5 text-muted-foreground" /><h2 className="text-base font-semibold">图层</h2><span className="ml-auto text-xs text-muted-foreground">{layers.length} 个元素</span></header>
-      <div className="shrink-0 border-b border-border p-3"><div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input aria-label="搜索图层" placeholder="搜索图层…" value={layerQuery} onChange={event => setLayerQuery(event.target.value)} className="h-9 rounded-full border-0 bg-secondary pl-9 shadow-none" /></div></div>
+      <div className="shrink-0 border-b border-border p-3"><div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input aria-label="搜索图层" placeholder="搜索图层…" value={layerQuery} onChange={event => setLayerQuery(event.target.value)} className="h-9 rounded-full border-0 bg-secondary pl-9 shadow-none" /></div>
+        <div role="group" aria-label="按分类筛选图层" className="mt-2.5 flex flex-wrap gap-1.5">{tagFilters.map(filter => { const tag = tags.find(item => item.id === filter.id); return <Button key={filter.id} type="button" size="sm" variant={layerTag === filter.id ? "secondary" : "ghost"} aria-pressed={layerTag === filter.id} className={`h-7 gap-1.5 rounded-full px-2.5 text-xs font-normal ${layerTag === filter.id ? "text-foreground" : "text-muted-foreground"}`} onClick={() => setLayerTag(filter.id)}>{tag && <TagDot color={tag.color} />}{filter.name}<span className="tabular-nums opacity-60">{tagCount(filter.id)}</span></Button>; })}</div>
+        {tagFilters.length === 2 && layers.length > 0 && <p className="mt-2 text-[11px] text-muted-foreground">点击图层或素材上的标签图标，为资产设置分类</p>}
+      </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-        {filteredLayers.map(node => <Button key={node.id} variant="ghost" aria-label={`定位图层：${layerName(node)}`} aria-pressed={node.selected} title={layerName(node)} className={`h-14 w-full min-w-0 justify-start gap-3 px-2 font-normal ${node.selected ? "bg-accent" : ""}`} onClick={() => selectLayer(node.id)}><span className="w-5 shrink-0 text-right text-xs text-muted-foreground">{layers.findIndex(layer => layer.id === node.id) + 1}</span><span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded bg-secondary">{node.data.url ? <img src={node.data.url} alt="" className="size-full object-contain" /> : node.type === "image" ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : <FileText className="size-5 text-muted-foreground" />}</span><span className="min-w-0 truncate text-sm">{layerName(node)}</span></Button>)}
-        {!filteredLayers.length && <p className="p-4 text-center text-sm text-muted-foreground">{layers.length ? "未找到图层" : "暂无图层"}</p>}
+        {filteredLayers.map(node => <div key={node.id} className={`flex items-center gap-1 rounded-md pr-1 ${node.selected ? "bg-accent" : "hover:bg-accent/60"}`}><Button variant="ghost" aria-label={`定位图层：${layerName(node)}`} aria-pressed={node.selected} title={layerName(node)} className="h-14 min-w-0 flex-1 justify-start gap-3 px-2 font-normal hover:bg-transparent" onClick={() => selectLayer(node.id)}><span className="w-5 shrink-0 text-right text-xs text-muted-foreground">{layers.findIndex(layer => layer.id === node.id) + 1}</span><span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded bg-secondary">{node.data.url ? <img src={node.data.url} alt="" className="size-full object-contain" /> : node.type === "image" ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : <FileText className="size-5 text-muted-foreground" />}</span><span className="min-w-0 flex-1 truncate text-left text-sm">{layerName(node)}</span><CanvasTagSummary nodeTags={node.data.tags} dotsOnly /></Button><CanvasTagMenu nodeId={node.id} nodeName={layerName(node)} nodeTags={node.data.tags} /></div>)}
+        {!filteredLayers.length && <p className="p-4 text-center text-sm text-muted-foreground">{!layers.length ? "暂无图层" : layerTag !== "all" && !layerQuery.trim() ? "该分类暂无图层" : "未找到图层"}</p>}
       </div>
       <footer className="flex h-12 shrink-0 items-center border-t border-border px-3"><Button variant="ghost" size="icon" aria-label="隐藏图层" title="隐藏图层" className="size-8 text-muted-foreground" onClick={() => setLayersOpen(false)}><Minimize2 className="size-4" /></Button></footer>
     </aside> : <Button variant="outline" size="icon" aria-label="显示图层" title="图层" className="absolute bottom-4 left-4 z-20 size-11 rounded-full bg-popover text-popover-foreground shadow-lg" onClick={() => setLayersOpen(true)}><Layers className="size-5" /></Button>}
@@ -179,5 +213,5 @@ function CanvasWorkspace({ gameId, assets, children, filters, visibleKind = "全
         <div className="flex justify-end gap-2"><Button type="button" variant="ghost" disabled={working} onClick={() => setEditor(null)}>取消</Button><Button type="submit" disabled={working || !content.trim()}>{working && <Loader2 className="animate-spin" />}{working ? "正在生成…" : editor === "image" ? "生成图片" : "保存文档"}</Button></div>
       </form>
     </DialogContent></Dialog>
-  </div>;
+  </div></CanvasTagContext.Provider>;
 }
