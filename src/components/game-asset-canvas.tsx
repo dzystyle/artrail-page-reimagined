@@ -38,11 +38,11 @@ const DesignContext = createContext<ReactNode>(null);
 function DesignNode() { return <div className="w-[300px]">{useContext(DesignContext)}</div>; }
 const nodeTypes = { image: ImageNode, document: DocumentNode, design: DesignNode };
 
-type CanvasProps = { gameId: string; assets: CanvasAsset[]; children?: ReactNode; filters?: ReactNode; visibleKind?: string; editingDesign?: boolean; onReference?: (reference: CanvasReference) => void };
+type CanvasProps = { gameId: string; assets: CanvasAsset[]; children?: ReactNode; filters?: ReactNode; visibleKind?: string; editingDesign?: boolean; selectionRequest?: number; onReference?: (reference: CanvasReference) => void };
 export function GameAssetCanvas(props: CanvasProps) {
   return <DesignContext.Provider value={props.children}><ReactFlowProvider><CanvasWorkspace {...props} /></ReactFlowProvider></DesignContext.Provider>;
 }
-function CanvasWorkspace({ gameId, assets, children, filters, visibleKind = "全部", editingDesign = false, onReference }: CanvasProps) {
+function CanvasWorkspace({ gameId, assets, children, filters, visibleKind = "全部", editingDesign = false, selectionRequest = 0, onReference }: CanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<CanvasNode>([]);
   const { fitView, screenToFlowPosition } = useReactFlow<CanvasNode>();
   const [hand, setHand] = useState(false);
@@ -76,6 +76,13 @@ function CanvasWorkspace({ gameId, assets, children, filters, visibleKind = "全
     return () => { active = false; };
   }, [storageKey]);
   useEffect(() => { if (ready) setNodes(current => mergeCanvasAssets(current, assets, !!children, removedIds.current)); }, [assets.map(a => a.id).join(","), ready]);
+  useEffect(() => {
+    if (!ready || !selectionRequest) return;
+    setLayersOpen(true);
+    setLayerQuery("");
+    setHand(false);
+    void fitView({ padding: 0.25, maxZoom: 1 });
+  }, [selectionRequest, ready, fitView]);
   useEffect(() => {
     if (!ready) return;
     const timer = window.setTimeout(() => { void set(storageKey, { nodes: storedCanvasNodes(nodes), removedIds: removedIds.current }).catch(() => setStorageError("本机保存失败，请勿刷新页面。")); }, 250);
