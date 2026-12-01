@@ -3,11 +3,10 @@ import { ArrowUp, AtSign, Check, ChevronRight, Clipboard, FileText, Layers, Penc
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ComposerAddMenu } from "@/components/composer-add-menu";
 import type { LibraryAsset } from "@/lib/asset-library";
 import type { CanvasReference } from "@/lib/canvas-references";
-import { assetUses, canReviewDevelopment, createDevelopmentBrief, type AssetUse, type DevelopmentBrief } from "@/lib/game-agent-handoff";
+import { canReviewDevelopment, createDevelopmentBrief, type DevelopmentBrief } from "@/lib/game-agent-handoff";
 
 const commands = [
   { name: "/goal", label: "", group: "命令", description: "keep working until an objective is met [pause|resume|clear]" },
@@ -22,7 +21,6 @@ export function GameDevAgent({ references, onRemoveReference, onCanvas, onArt, o
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [libraryAssets, setLibraryAssets] = useState<LibraryAsset[]>([]);
-  const [uses, setUses] = useState<Record<string, AssetUse>>({});
   const [briefs, setBriefs] = useState<DevelopmentBrief[]>([]);
   const [review, setReview] = useState<DevelopmentBrief | null>(null);
   const [editing, setEditing] = useState<DevelopmentBrief | null>(null);
@@ -63,18 +61,18 @@ export function GameDevAgent({ references, onRemoveReference, onCanvas, onArt, o
       {!briefs.length && <section className="py-3">
         <div className="mb-4 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary"><Layers className="size-5" /></div>
         <h2 className="text-lg font-semibold">让美术资产进入游戏</h2>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">{references.length ? `已引用 ${references.length} 个资产，补充用途与玩法需求。` : "还没有引用资产。先选择游戏角色、场景或界面素材。"}</p>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">{references.length ? `已引用 ${references.length} 个资产，补充玩法需求。` : "还没有引用资产。先选择游戏角色、场景或界面素材。"}</p>
         <div className="mt-4 flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" onClick={onCanvas}><AtSign className="size-4" />选择画布资产</Button><Button variant="ghost" size="sm" onClick={onArt}>返回游戏美术<ChevronRight className="size-3" /></Button></div>
       </section>}
       {briefs.map((brief, index) => <section key={brief.id} className="border-l-2 border-primary/40 pl-3">
         <div className="flex items-center gap-2 text-xs"><FileText className="size-3.5 text-primary" /><h3 className="font-medium">需求草稿 {index + 1}</h3><span className="ml-auto text-[11px] text-muted-foreground">未执行</span></div>
         <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{brief.text}</p>
-        <div className="mt-3 space-y-1">{brief.assets.map(item => <div key={item.id} className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">{item.url ? <img src={item.url} alt="" className="size-6 rounded object-contain" /> : <FileText className="size-4 shrink-0" />}<span className="min-w-0 flex-1 truncate">{item.name}</span><span className="shrink-0">{item.use}</span></div>)}</div>
+        <div className="mt-3 space-y-1">{brief.assets.map(item => <div key={item.id} className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">{item.url ? <img src={item.url} alt="" className="size-6 rounded object-contain" /> : <FileText className="size-4 shrink-0" />}<span className="min-w-0 flex-1 truncate">{item.name}</span></div>)}</div>
         <Button variant="ghost" size="sm" className="mt-2 h-7 px-0 text-xs text-muted-foreground" onClick={() => setEditing(brief)}><Pencil className="size-3.5" />再次编辑</Button>
       </section>)}
       <div ref={historyEnd} />
     </div>
-    <form aria-label="游戏开发需求输入框" className="relative m-3 shrink-0 rounded-lg border border-border bg-card p-3 focus-within:border-ring" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setCommandOpen(false); }} onSubmit={event => { event.preventDefault(); if (canReviewDevelopment(text, references)) setReview(createDevelopmentBrief(text, references, uses)); }}>
+    <form aria-label="游戏开发需求输入框" className="relative m-3 shrink-0 rounded-lg border border-border bg-card p-3 focus-within:border-ring" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setCommandOpen(false); }} onSubmit={event => { event.preventDefault(); if (canReviewDevelopment(text, references)) setReview(createDevelopmentBrief(text, references, {})); }}>
       {commandOpen && <div ref={menu} id={menuId} role="listbox" aria-label="命令与技能" className="absolute inset-x-0 bottom-full z-30 mb-2 max-h-[min(420px,45dvh)] overflow-y-auto rounded-lg border border-border bg-popover py-1 text-popover-foreground shadow-lg">
         {filteredCommands.map((command, index) => <div key={command.name}>
           {(index === 0 || filteredCommands[index - 1]?.group !== command.group) && <p className="px-3 py-2 text-xs font-medium text-muted-foreground">{command.group}</p>}
@@ -90,7 +88,6 @@ export function GameDevAgent({ references, onRemoveReference, onCanvas, onArt, o
         {references.map(item => <div key={item.id} className="flex min-w-0 items-center gap-2 rounded-md bg-secondary/60 p-1.5">
           {item.url ? <img src={item.url} alt="" className="size-8 shrink-0 rounded object-contain" /> : <FileText className="size-6 shrink-0 text-muted-foreground" />}
           <span className="min-w-0 flex-1 truncate text-xs" title={item.name}>{item.name}</span>
-          <Select value={uses[item.id] ?? "待指定"} onValueChange={value => { const use = assetUses.find(option => option === value); if (use) setUses(current => ({ ...current, [item.id]: use })); }}><SelectTrigger aria-label={`资产用途：${item.name}`} className="h-7 w-28 shrink-0 px-2 text-[11px]"><SelectValue /></SelectTrigger><SelectContent>{assetUses.map(use => <SelectItem key={use} value={use}>{use}</SelectItem>)}</SelectContent></Select>
           <Button type="button" variant="ghost" size="icon" className="size-6 shrink-0" aria-label={`移除画布引用：${item.name}`} onClick={() => onRemoveReference(item.id)}><X className="size-3" /></Button>
         </div>)}
       </div>}
@@ -116,10 +113,10 @@ export function GameDevAgent({ references, onRemoveReference, onCanvas, onArt, o
     <Dialog open={!!review} onOpenChange={open => { if (!open) setReview(null); }}>
       <DialogContent className="flex max-h-[85dvh] w-[calc(100%-24px)] max-w-xl flex-col overflow-hidden">
         <DialogHeader className="text-left"><DialogTitle>检查开发需求</DialogTitle><DialogDescription>确认美术资产与应用要求 · 需求草稿，不执行开发</DialogDescription></DialogHeader>
-        {review && <div className="min-h-0 space-y-5 overflow-y-auto"><section><h3 className="mb-2 text-xs text-muted-foreground">玩法与应用要求</h3><p className="whitespace-pre-wrap break-words text-sm leading-6">{review.text}</p></section><section><h3 className="mb-2 text-xs text-muted-foreground">引用资产 · {review.assets.length}</h3><div className="divide-y divide-border">{review.assets.map(item => <div key={item.id} className="flex items-center gap-3 py-2">{item.url ? <img src={item.url} alt="" className="size-12 shrink-0 rounded object-contain" /> : <FileText className="size-8 shrink-0 text-muted-foreground" />}<span className="min-w-0 flex-1 break-words text-sm">{item.name}</span><span className="shrink-0 text-xs text-muted-foreground">{item.use}</span></div>)}</div>{review.assets.some(item => item.use === "待指定") && <p className="mt-2 text-xs text-muted-foreground">部分资产尚未指定用途，可返回补充后再确认。</p>}</section></div>}
+        {review && <div className="min-h-0 space-y-5 overflow-y-auto"><section><h3 className="mb-2 text-xs text-muted-foreground">玩法与应用要求</h3><p className="whitespace-pre-wrap break-words text-sm leading-6">{review.text}</p></section><section><h3 className="mb-2 text-xs text-muted-foreground">引用资产 · {review.assets.length}</h3><div className="divide-y divide-border">{review.assets.map(item => <div key={item.id} className="flex items-center gap-3 py-2">{item.url ? <img src={item.url} alt="" className="size-12 shrink-0 rounded object-contain" /> : <FileText className="size-8 shrink-0 text-muted-foreground" />}<span className="min-w-0 flex-1 break-words text-sm">{item.name}</span></div>)}</div></section></div>}
         <DialogFooter className="gap-2"><Button variant="outline" onClick={() => setReview(null)}>返回修改</Button><Button onClick={confirm}><Check className="size-4" />确认需求草稿</Button></DialogFooter>
       </DialogContent>
     </Dialog>
-    <Dialog open={!!editing} onOpenChange={open => { if (!open) setEditing(null); }}><DialogContent className="w-[calc(100%-24px)]"><DialogHeader className="text-left"><DialogTitle>恢复这条需求草稿？</DialogTitle><DialogDescription>将替换当前游戏开发输入中的文字、引用与用途；原草稿记录保留。</DialogDescription></DialogHeader><DialogFooter className="gap-2"><Button variant="outline" onClick={() => setEditing(null)}>取消</Button><Button onClick={() => { if (!editing) return; setText(editing.text); onReplaceReferences(editing.assets.map(({ use: _use, ...reference }) => reference)); setUses(Object.fromEntries(editing.assets.map(item => [item.id, item.use]))); setEditing(null); input.current?.focus(); }}>恢复到输入框</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={!!editing} onOpenChange={open => { if (!open) setEditing(null); }}><DialogContent className="w-[calc(100%-24px)]"><DialogHeader className="text-left"><DialogTitle>恢复这条需求草稿？</DialogTitle><DialogDescription>将替换当前游戏开发输入中的文字与引用；原草稿记录保留。</DialogDescription></DialogHeader><DialogFooter className="gap-2"><Button variant="outline" onClick={() => setEditing(null)}>取消</Button><Button onClick={() => { if (!editing) return; setText(editing.text); onReplaceReferences(editing.assets.map(({ use: _use, ...reference }) => reference)); setEditing(null); input.current?.focus(); }}>恢复到输入框</Button></DialogFooter></DialogContent></Dialog>
   </div>;
 }

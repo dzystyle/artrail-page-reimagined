@@ -52,7 +52,7 @@ describe("游戏开发交互", () => {
     expect(screen.getByText("未执行")).toBeInTheDocument();
     expect(screen.getByText("点击主角跳跃")).toBeInTheDocument();
     expect(input).toHaveValue("");
-    expect(screen.getByRole("combobox", { name: "资产用途：主角" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "移除画布引用：主角" })).toBeInTheDocument();
   });
   it("恢复草稿前需要确认，取消不覆盖正在编辑的需求", () => {
     const replace = vi.fn();
