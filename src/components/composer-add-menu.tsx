@@ -12,11 +12,12 @@ const uploadKinds = [
   { label: "文档上传", icon: FileText, accept: ".pdf,.doc,.docx,.txt,.md,.csv,.json" },
 ];
 
-export function ComposerAddMenu({ onFiles, onLibrary, compact = false, side = "bottom" }: {
+export function ComposerAddMenu({ onFiles, onLibrary, compact = false, side = "bottom", libraryLabel = "资产库" }: {
   onFiles: (files: File[]) => void;
   onLibrary: (assets: LibraryAsset[]) => void;
   compact?: boolean;
   side?: "top" | "bottom";
+  libraryLabel?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -28,7 +29,7 @@ export function ComposerAddMenu({ onFiles, onLibrary, compact = false, side = "b
       <PopoverContent align="start" side={side} className="w-[min(230px,calc(100vw-32px))] rounded-xl p-1.5">
         {uploadKinds.map(item => <Button type="button" key={item.label} variant="ghost" className="h-10 w-full justify-start gap-3 px-3 font-normal" onClick={() => { setOpen(false); const element = input.current; if (element) { element.accept = item.accept; element.click(); } }}><item.icon className="size-4 text-muted-foreground" />{item.label}</Button>)}
         <div className="my-1 h-px bg-border" />
-        <Button type="button" variant="ghost" className="h-10 w-full justify-start gap-3 px-3 font-normal" onClick={() => { setOpen(false); setLibraryOpen(true); }}><LayoutGrid className="size-4 text-muted-foreground" />资产库</Button>
+        <Button type="button" variant="ghost" className="h-10 w-full justify-start gap-3 px-3 font-normal" onClick={() => { setOpen(false); setLibraryOpen(true); }}><LayoutGrid className="size-4 text-muted-foreground" />{libraryLabel}</Button>
       </PopoverContent>
     </Popover>
     {libraryOpen && <AssetLibraryDialog open onOpenChange={setLibraryOpen} localAssets={[]} actionLabel="添加到输入框" onAdd={onLibrary} />}

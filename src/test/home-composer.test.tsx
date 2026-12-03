@@ -150,7 +150,7 @@ describe("Homepage composer", () => {
     expect(screen.getByRole("button", { name: "视频上传" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "音频上传" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "文档上传" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "资产库" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "素材库" })).toBeInTheDocument();
   });
 
   it("filters the file picker by upload kind and opens the asset library", async () => {
@@ -160,8 +160,28 @@ describe("Homepage composer", () => {
     fireEvent.click(await screen.findByRole("button", { name: "视频上传" }));
     expect(screen.getByLabelText("添加附件", { selector: "input" })).toHaveAttribute("accept", "video/*");
     fireEvent.click(screen.getByRole("button", { name: "添加附件" }));
-    fireEvent.click(await screen.findByRole("button", { name: "资产库" }));
+    fireEvent.click(await screen.findByRole("button", { name: "素材库" }));
     expect(await screen.findByRole("heading", { name: /所有资产/ })).toBeInTheDocument();
+  });
+
+  it("shows all four material types with real counts and filters the selected type", async () => {
+    const client = new QueryClient();
+    const createdAt = new Date().toISOString();
+    client.setQueryData(["asset-library"], [
+      { id: "image", name: "森林背景", url: "/forest.png", kind: "场景", gameId: "game", project: "森林游戏", createdAt, source: "cloud" },
+      { id: "video", name: "玩法视频", url: "/play.mp4", kind: "视频", mediaType: "video", gameId: "game", project: "森林游戏", createdAt, source: "cloud" },
+    ]);
+    render(<QueryClientProvider client={client}><HomeComposer /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "添加附件" }));
+    fireEvent.click(await screen.findByRole("button", { name: "素材库" }));
+    expect(await screen.findByRole("tab", { name: "图片 1" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "视频 1" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "音频 0" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "3D 模型 0" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /森林背景/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "视频 1" }));
+    expect(screen.getByRole("button", { name: /玩法视频/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /森林背景/ })).not.toBeInTheDocument();
   });
 });
 describe("Composer docking", () => {

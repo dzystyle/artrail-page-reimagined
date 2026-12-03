@@ -85,7 +85,7 @@ export function HomeComposer({ scrollRoot, initialType = "Asset Canvas", onCreat
       {libraryAssets.length > 0 && <div className="mb-3 flex flex-wrap gap-2">{libraryAssets.map(asset => <div key={asset.id} className="flex max-w-full items-center gap-1 rounded-md bg-secondary pl-1 text-xs"><img src={asset.url} alt="" className="size-5 rounded object-cover" /><span className="truncate">{asset.name}</span><Button type="button" size="icon" variant="ghost" className="size-7" aria-label={`移除 ${asset.name}`} onClick={() => setLibraryAssets(list => list.filter(item => item.id !== asset.id))}><X /></Button></div>)}</div>}
       <div className="flex flex-wrap items-center justify-between gap-2 lg:flex-nowrap">
         <div className="flex min-w-0 flex-wrap items-center gap-1 lg:flex-nowrap lg:overflow-x-auto [scrollbar-width:none]">
-          {!simple && <ComposerAddMenu onFiles={selected => setFiles(list => [...list, ...selected])} onLibrary={selected => setLibraryAssets(list => [...list, ...selected.filter(asset => !list.some(item => item.id === asset.id))])} />}
+          {!simple && <ComposerAddMenu libraryLabel="素材库" onFiles={selected => setFiles(list => [...list, ...selected])} onLibrary={selected => setLibraryAssets(list => [...list, ...selected.filter(asset => !list.some(item => item.id === asset.id))])} />}
           {!simple && <Popover open={skillOpen} onOpenChange={setSkillOpen}>
             <PopoverTrigger asChild><Button type="button" variant="ghost" aria-label="选择 Skill" className="shrink-0 text-muted-foreground"><Box />Skill<ChevronDown /></Button></PopoverTrigger>
             <PopoverContent align="start" side="bottom" className="max-h-[min(560px,70vh)] w-[min(850px,calc(100vw-32px))] overflow-y-auto p-0">

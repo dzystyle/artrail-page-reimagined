@@ -1,14 +1,20 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, FolderOpen, Grid2X2, Image, List, Loader2, Search, SlidersHorizontal } from "lucide-react";
+import { Box, Check, Film, FolderOpen, Grid2X2, Image, List, Loader2, Music2, Search, SlidersHorizontal } from "lucide-react";
 import { listLibraryAssets } from "@/lib/games.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { filterLibraryAssets, type LibraryAsset, type LibraryFilters } from "@/lib/asset-library";
+import { filterLibraryAssets, getLibraryAssetMediaType, type LibraryAsset, type LibraryAssetMediaType, type LibraryFilters } from "@/lib/asset-library";
 
-const defaults: LibraryFilters = { search: "", project: "all", kind: "all", source: "all", days: "all", sort: "newest" };
+const defaults: LibraryFilters = { search: "", project: "all", kind: "all", source: "all", days: "all", sort: "newest", mediaType: "image" };
+const mediaTypes: Array<{ value: LibraryAssetMediaType; label: string; icon: typeof Image; color: string }> = [
+  { value: "image", label: "图片", icon: Image, color: "text-tag-orange" },
+  { value: "video", label: "视频", icon: Film, color: "text-tag-pink" },
+  { value: "audio", label: "音频", icon: Music2, color: "text-tag-green" },
+  { value: "model", label: "3D 模型", icon: Box, color: "text-tag-violet" },
+];
 function Filter({ label, value, options, onChange }: { label: string; value: string; options: { value: string; name: string }[]; onChange: (value: string) => void }) {
   return <Select value={value} onValueChange={onChange}><SelectTrigger aria-label={label} className="h-8 w-auto min-w-[110px] max-w-[180px] gap-2 border-0 bg-secondary text-xs shadow-none"><SelectValue /></SelectTrigger><SelectContent>{options.map(option => <SelectItem key={option.value} value={option.value}>{option.name}</SelectItem>)}</SelectContent></Select>;
 }
@@ -22,17 +28,20 @@ export function AssetLibraryDialog({ open, onOpenChange, localAssets, onAdd, act
   } });
   const all = useMemo(() => [...(data ?? []), ...localAssets.filter(local => !data?.some(asset => asset.id === local.id))], [data, localAssets]);
   const filtered = filterLibraryAssets(all, filters);
+  const mediaTypeCounts = useMemo(() => Object.fromEntries(mediaTypes.map(type => [type.value, all.filter(asset => getLibraryAssetMediaType(asset) === type.value).length])) as Record<LibraryAssetMediaType, number>, [all]);
   const chosen = all.filter(asset => selected.includes(asset.id));
   const update = (key: keyof LibraryFilters, value: string) => setFilters(current => ({ ...current, [key]: value }));
   const toggle = (id: string) => setSelected(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]);
   const changeOpen = (value: boolean) => { onOpenChange(value); if (!value) { setSelected([]); setFilters(defaults); } };
   return <Dialog open={open} onOpenChange={changeOpen}><DialogContent className="flex h-[min(860px,90dvh)] w-[calc(100vw-24px)] max-w-[1320px] flex-col gap-0 overflow-hidden rounded-lg p-0">
-    <header className="flex shrink-0 items-center gap-3 border-b border-border px-5 py-4 pr-12"><FolderOpen className="size-5 text-project-mint" /><DialogTitle>所有资产 <span className="ml-2 text-sm font-normal text-muted-foreground">({all.length})</span></DialogTitle><DialogDescription className="sr-only">从资产库选择图片添加到当前画布</DialogDescription></header>
+    <header className="flex shrink-0 items-center gap-3 border-b border-border px-5 py-4 pr-12"><FolderOpen className="size-5 text-project-mint" /><DialogTitle>所有资产 <span className="ml-2 text-sm font-normal text-muted-foreground">({all.length})</span></DialogTitle><DialogDescription className="sr-only">从素材库选择素材，添加到当前输入框或画布</DialogDescription></header>
+    <div role="tablist" aria-label="素材类型" className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-3 py-2 sm:gap-3 sm:px-5">
+      {mediaTypes.map(type => <Button key={type.value} type="button" role="tab" aria-selected={filters.mediaType === type.value} variant="ghost" size="sm" className={`h-9 shrink-0 gap-2 px-3 text-sm font-normal ${filters.mediaType === type.value ? "bg-secondary text-foreground" : "text-muted-foreground"}`} onClick={() => update("mediaType", type.value)}><type.icon className={`size-[18px] ${type.color}`} /><span>{type.label}</span><span className="text-xs text-muted-foreground">{mediaTypeCounts[type.value]}</span></Button>)}
+    </div>
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-3">
-      <Button variant="secondary" size="sm" className="gap-1.5"><Image className="size-3.5" />图片</Button>
       <Filter label="资产来源" value={filters.source} onChange={value => update("source", value)} options={[{ value: "all", name: "全部来源" }, { value: "cloud", name: "游戏资产" }, { value: "device", name: "本机画布" }]} />
       <Filter label="项目筛选" value={filters.project} onChange={value => update("project", value)} options={[{ value: "all", name: "全部项目" }, ...Array.from(new Map(all.map(asset => [asset.gameId, asset.project])).entries()).map(([value, name]) => ({ value, name }))]} />
-      <Filter label="资产类型" value={filters.kind} onChange={value => update("kind", value)} options={[{ value: "all", name: "全部类型" }, ...Array.from(new Set(all.map(asset => asset.kind))).map(kind => ({ value: kind, name: kind }))]} />
+      <Filter label="内容分类" value={filters.kind} onChange={value => update("kind", value)} options={[{ value: "all", name: "全部分类" }, ...Array.from(new Set(all.map(asset => asset.kind))).map(kind => ({ value: kind, name: kind }))]} />
       <Filter label="时间范围" value={filters.days} onChange={value => update("days", value)} options={[{ value: "all", name: "时间范围" }, { value: "1", name: "最近 24 小时" }, { value: "7", name: "最近 7 天" }, { value: "30", name: "最近 30 天" }]} />
       <Filter label="排序" value={filters.sort} onChange={value => update("sort", value)} options={[{ value: "newest", name: "最新优先" }, { value: "oldest", name: "最早优先" }, { value: "name", name: "名称排序" }]} />
       <div className="relative min-w-[160px] flex-1"><Search className="pointer-events-none absolute left-2.5 top-2 size-4 text-muted-foreground" /><Input aria-label="搜索资产" placeholder="搜索资产…" value={filters.search} onChange={event => update("search", event.target.value)} className="h-8 pl-8 text-xs" /></div>
