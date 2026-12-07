@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Background, BackgroundVariant, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, type NodeProps } from "@xyflow/react";
 import { get, set } from "idb-keyval";
-import { Box, Crop, Download, Eraser, Expand, FileText, Grid2X2, Layers, Loader2, Minimize2, Search, ScanFace, SquareUserRound, Trash2, Type, WandSparkles } from "lucide-react";
+import { Box, Crop, Download, Eraser, Expand, FileText, Grid2X2, Layers, Loader2, Minimize2, Search, ScanFace, SquareUserRound, Trash2, Type, WandSparkles, ListPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,7 @@ import { streamImage } from "@/lib/stream-image";
 import { AssetLibraryDialog } from "@/components/asset-library-dialog";
 import type { LibraryAsset } from "@/lib/asset-library";
 
-import type { CanvasReference } from "@/lib/canvas-references";
+import { canvasArtReferences, type CanvasReference } from "@/lib/canvas-references";
 import { CanvasTagContext, CanvasTagMenu, CanvasTagSummary, TagDot, type CanvasTagApi } from "@/components/canvas-tag-menu";
 import { createCanvasTag, defaultCanvasTags, knownTagIds, loadCanvasTags, matchesCanvasTagFilter, toggleCanvasTag, type CanvasTag, type CanvasTagFilter } from "@/lib/canvas-tags";
 
@@ -43,11 +43,11 @@ function DesignNode({ id, data }: NodeProps<CanvasNode>) {
 }
 const nodeTypes = { image: ImageNode, document: DocumentNode, design: DesignNode };
 
-type CanvasProps = { gameId: string; assets: CanvasAsset[]; children?: ReactNode; filters?: ReactNode; visibleKind?: string; editingDesign?: boolean; selectionRequest?: number; onReference?: (reference: CanvasReference) => void };
+type CanvasProps = { gameId: string; assets: CanvasAsset[]; children?: ReactNode; filters?: ReactNode; visibleKind?: string; editingDesign?: boolean; selectionRequest?: number; onReference?: (reference: CanvasReference) => void; onReferenceAll?: (references: CanvasReference[]) => void };
 export function GameAssetCanvas(props: CanvasProps) {
   return <DesignContext.Provider value={props.children}><ReactFlowProvider><CanvasWorkspace {...props} /></ReactFlowProvider></DesignContext.Provider>;
 }
-function CanvasWorkspace({ gameId, assets, children, filters, visibleKind = "全部", editingDesign = false, selectionRequest = 0, onReference }: CanvasProps) {
+function CanvasWorkspace({ gameId, assets, children, filters, visibleKind = "全部", editingDesign = false, selectionRequest = 0, onReference, onReferenceAll }: CanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<CanvasNode>([]);
   const { fitView, screenToFlowPosition } = useReactFlow<CanvasNode>();
   const [hand, setHand] = useState(false);
@@ -143,6 +143,7 @@ function CanvasWorkspace({ gameId, assets, children, filters, visibleKind = "全
   };
   const displayNodes = nodes.map(node => ({ ...node, hidden: (node.type === "design" && !children) || (visibleKind !== "全部" && node.data.kind !== visibleKind), data: { ...node.data, onEdit: () => openEditor("document", node.id), onDimensions: (value: string) => { if (latest.current.find(n => n.id === node.id)?.data.dimensions !== value) setNodes(current => current.map(n => n.id === node.id ? { ...n, data: { ...n.data, dimensions: value } } : n)); } } }));
   const layers = displayNodes.filter(node => !node.hidden);
+  const artReferences = canvasArtReferences(nodes);
   const layerName = (node: CanvasNode) => node.type === "design" ? "游戏设计文档" : node.data.name;
   const filteredLayers = layers.filter(node => layerName(node).toLowerCase().includes(layerQuery.trim().toLowerCase()) && matchesCanvasTagFilter(node.data.tags, tags, layerTag));
   const tagCount = (filter: CanvasTagFilter) => layers.filter(node => matchesCanvasTagFilter(node.data.tags, tags, filter)).length;
@@ -200,7 +201,7 @@ function CanvasWorkspace({ gameId, assets, children, filters, visibleKind = "全
         {filteredLayers.map(node => <div key={node.id} className={`flex items-center gap-1 rounded-md pr-1 ${node.selected ? "bg-accent" : "hover:bg-accent/60"}`}><Button variant="ghost" aria-label={`定位图层：${layerName(node)}`} aria-pressed={node.selected} title={layerName(node)} className="h-14 min-w-0 flex-1 justify-start gap-3 px-2 font-normal hover:bg-transparent" onClick={() => selectLayer(node.id)}><span className="w-5 shrink-0 text-right text-xs text-muted-foreground">{layers.findIndex(layer => layer.id === node.id) + 1}</span><span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded bg-secondary">{node.data.url ? <img src={node.data.url} alt="" className="size-full object-contain" /> : node.type === "image" ? <Loader2 className="size-4 animate-spin text-muted-foreground" /> : <FileText className="size-5 text-muted-foreground" />}</span><span className="min-w-0 flex-1 truncate text-left text-sm">{layerName(node)}</span><CanvasTagSummary nodeTags={node.data.tags} dotsOnly /></Button><CanvasTagMenu nodeId={node.id} nodeName={layerName(node)} nodeTags={node.data.tags} /></div>)}
         {!filteredLayers.length && <p className="p-4 text-center text-sm text-muted-foreground">{!layers.length ? "暂无图层" : layerTag !== "all" && !layerQuery.trim() ? "该分类暂无图层" : "未找到图层"}</p>}
       </div>
-      <footer className="flex h-12 shrink-0 items-center border-t border-border px-3"><Button variant="ghost" size="icon" aria-label="隐藏图层" title="隐藏图层" className="size-8 text-muted-foreground" onClick={() => setLayersOpen(false)}><Minimize2 className="size-4" /></Button></footer>
+      <footer className="flex shrink-0 items-center gap-2 border-t border-border p-3"><Button variant="ghost" size="icon" aria-label="隐藏图层" title="隐藏图层" className="size-8 shrink-0 text-muted-foreground" onClick={() => setLayersOpen(false)}><Minimize2 className="size-4" /></Button>{onReferenceAll && <Button size="sm" className="min-w-0 flex-1 gap-1.5 px-2 text-xs" disabled={!ready || !artReferences.length} onClick={() => onReferenceAll(artReferences)}><ListPlus className="size-4 shrink-0" />一键导入所有美术<span className="tabular-nums opacity-70">{artReferences.length}</span></Button>}</footer>
     </aside> : <Button variant="outline" size="icon" aria-label="显示图层" title="图层" className="absolute bottom-4 left-4 z-20 size-11 rounded-full bg-popover text-popover-foreground shadow-lg" onClick={() => setLayersOpen(true)}><Layers className="size-5" /></Button>}
     <AssetLibraryDialog open={libraryOpen} onOpenChange={setLibraryOpen} localAssets={localAssets} onAdd={addLibraryAssets} />
     <Dialog open={editor !== null} onOpenChange={value => { if (!value && !working) setEditor(null); }}><DialogContent className="max-w-[calc(100vw-24px)] sm:max-w-lg">

@@ -9,6 +9,8 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
+- Batch canvas art references use completed image nodes and one scoped state update; preserve drafts and deduplicate by id. Why: importing all must not lose existing references or send generation requests.
+
 - Keep the homepage creation composer in a browser-safe component with session-only UI state; service connections and generation require a separately implemented Cloud integration.
 - Creation workspace uses a validated URL mode to select entry-specific examples and composer defaults while reusing the sidebar and layout; this keeps refresh and direct links consistent.
 - Featured-work details resolve browser-safe demo data by id and 404 unknown ids; homepage game covers use a separate reference catalogue and preview-only dialogs to avoid implying playable games.
