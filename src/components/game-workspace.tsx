@@ -23,6 +23,7 @@ import { gameListKey, gameListOptions } from "@/lib/game-list";
 
 import { addCanvasReference, addCanvasReferences, type CanvasReference } from "@/lib/canvas-references";
 import { mergeHandoffReferences } from "@/lib/game-agent-handoff";
+import { GameScenePreview } from "@/components/game-scene-preview";
 import { GamePrdDialog } from "@/components/game-prd-dialog";
 import { toast } from "sonner";
 
@@ -156,7 +157,7 @@ export function GameWorkspace({ id, tab, onTab }: { id?: string | undefined; tab
           <span className="hidden shrink-0 2xl:inline">{status}</span>
           <div className="flex shrink-0 items-center gap-1.5"><Button variant={tab === "settings" ? "secondary" : "outline"} size="icon" className="size-8 shrink-0" aria-label="游戏设置" title="设置" onClick={() => onTab("settings")}><Settings className="size-4" /></Button><Button size="sm" variant="secondary" disabled={!game.code} onClick={() => onTab("game")}><Play />试玩</Button><GamePrdDialog /></div>
         </header>
-        {tab === "game" && (game.code ? <iframe key={game.updated_at} title={`${game.title} 试玩`} sandbox="allow-scripts allow-pointer-lock" srcDoc={game.code} className="min-h-0 w-full flex-1 border-0 bg-black" /> : pending(statusLabel[game.status] ?? ""))}
+        {tab === "game" && (game.code ? <GameScenePreview key={game.updated_at} title={game.title} code={game.code} /> : pending(statusLabel[game.status] ?? ""))}
         {tab === "canvas" && <GameAssetCanvas key={`${id}-canvas`} gameId={id} assets={assets} selectionRequest={assetSelectionRequest} onReferenceAll={addAllArtReferences} onReference={reference => addReference(reference.id === "design" && shownDesign ? { ...reference, name: shownDesign.title, content: designMd } : reference)} editingDesign={designEditOpen}>
           <Button variant="ghost" aria-label="编辑游戏设计文档" disabled={!shownDesign} className="block h-auto w-full max-w-[320px] whitespace-normal rounded-lg border border-border bg-card p-3 text-left" onClick={() => setDesignEditOpen(true)}><span className="mb-3 flex items-center gap-2 text-xs text-muted-foreground"><FileText />游戏设计文档</span><span className="block space-y-2 rounded bg-surface-deep p-4 text-xs leading-relaxed">{shownDesign ? <><span className="block font-semibold">{shownDesign.title}</span><span className="line-clamp-6 block font-normal">{shownDesign.summary}</span><span className="block border-t border-border pt-2 text-muted-foreground">关卡配置表 · {shownDesign.levels?.length ?? 0} 关</span></> : <span className="flex items-center gap-2 text-muted-foreground"><Loader2 className="size-3 animate-spin" />撰写中…</span>}</span></Button>
         </GameAssetCanvas>}
