@@ -161,7 +161,7 @@ describe("Homepage composer", () => {
     expect(screen.getByLabelText("添加附件", { selector: "input" })).toHaveAttribute("accept", "video/*");
     fireEvent.click(screen.getByRole("button", { name: "添加附件" }));
     fireEvent.click(await screen.findByRole("button", { name: "素材库" }));
-    expect(await screen.findByRole("heading", { name: /所有资产/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /所有素材/ })).toBeInTheDocument();
   });
 
   it("shows all four material types with real counts and filters the selected type", async () => {

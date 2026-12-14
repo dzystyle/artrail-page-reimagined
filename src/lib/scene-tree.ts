@@ -1,5 +1,5 @@
 // Scene tree for the game preview: a small bridge script runs inside the sandboxed game frame,
-// reports its real node hierarchy and applies preview-only transform edits sent by the workspace.
+// reports its real node hierarchy and applies preview-only transform and text edits sent by the workspace.
 
 export type SceneNode = {
   id: string;
@@ -15,16 +15,19 @@ export type SceneNode = {
   opacity: number;
   width: number;
   height: number;
+  /** The node's own editable text, or null when it has none (text painted inside a canvas is not a node). */
+  text: string | null;
   edited: boolean;
   children: SceneNode[];
 };
 
-export type ScenePatch = Partial<Pick<SceneNode, "x" | "y" | "rotation" | "scaleX" | "scaleY" | "anchorX" | "anchorY" | "visible" | "opacity">>;
+export type ScenePatch = Partial<Pick<SceneNode, "x" | "y" | "rotation" | "scaleX" | "scaleY" | "anchorX" | "anchorY" | "visible" | "opacity">> & { text?: string };
 export type SceneRow = { node: SceneNode; depth: number; hasChildren: boolean; expanded: boolean };
 
 export const SCENE_SOURCE = "artrail-scene";
 export const SCENE_HOST = "artrail-scene-host";
 export const MAX_SCENE_NODES = 400;
+export const MAX_SCENE_TEXT = 2000;
 const MAX_DEPTH = 16;
 
 const num = (value: unknown, fallback: number) => (typeof value === "number" && Number.isFinite(value) ? value : fallback);
@@ -53,12 +56,30 @@ export function parseSceneTree(data: unknown): SceneNode[] | null {
       anchorX: num(item["anchorX"], 0.5), anchorY: num(item["anchorY"], 0.5),
       visible: item["visible"] !== false, opacity: num(item["opacity"], 1),
       width: num(item["width"], 0), height: num(item["height"], 0),
+      text: typeof item["text"] === "string" ? item["text"].slice(0, MAX_SCENE_TEXT) : null,
       edited: item["edited"] === true, children,
     };
   };
   const nodes: SceneNode[] = [];
   for (const raw of message["nodes"]) { const node = read(raw, 0); if (node) nodes.push(node); }
   return nodes;
+}
+
+/** Reads the node id the user clicked inside the game frame while picking is on. */
+export function parseScenePick(data: unknown): string | null {
+  if (typeof data !== "object" || data === null) return null;
+  const message = data as Record<string, unknown>;
+  const id = message["id"];
+  return message["source"] === SCENE_SOURCE && message["type"] === "picked" && typeof id === "string" && id.length > 0 && id.length <= 40 ? id : null;
+}
+
+/** Ids of the nodes above the given one, outermost first; empty when it is a root or missing. */
+export function sceneAncestors(nodes: SceneNode[], id: string): string[] {
+  for (const node of nodes) {
+    if (node.id === id) return [];
+    if (findSceneNode(node.children, id)) return [node.id, ...sceneAncestors(node.children, id)];
+  }
+  return [];
 }
 
 /** Keeps the value ranges the property panel promises. */
@@ -73,6 +94,7 @@ export function clampScenePatch(patch: ScenePatch): ScenePatch {
   if (patch.anchorY !== undefined) next.anchorY = clamp(num(patch.anchorY, 0.5), 0, 1);
   if (patch.opacity !== undefined) next.opacity = clamp(num(patch.opacity, 1), 0, 1);
   if (patch.visible !== undefined) next.visible = patch.visible === true;
+  if (typeof patch.text === "string") next.text = patch.text.slice(0, MAX_SCENE_TEXT);
   return next;
 }
 
@@ -96,7 +118,7 @@ export function filterSceneTree(nodes: SceneNode[], query: string): SceneNode[] 
   if (!term) return nodes;
   const walk = (list: SceneNode[]): SceneNode[] => list.flatMap(node => {
     const children = walk(node.children);
-    return node.name.toLowerCase().includes(term) || children.length ? [{ ...node, children }] : [];
+    return node.name.toLowerCase().includes(term) || (node.text ?? "").toLowerCase().includes(term) || children.length ? [{ ...node, children }] : [];
   });
   return walk(nodes);
 }
@@ -118,18 +140,20 @@ export function sceneRows(nodes: SceneNode[], collapsed: ReadonlySet<string>, ex
 
 // Runs inside the sandboxed game frame. Plain ES5, no template placeholders, never a closing script tag.
 const bridge = `(function(){
-var SRC="${SCENE_SOURCE}",HOST="${SCENE_HOST}",MAX=${MAX_SCENE_NODES};
-var ids=new WeakMap(),byId={},state={},seq=0,count=0,selected=null,box=null,timer=0;
+var SRC="${SCENE_SOURCE}",HOST="${SCENE_HOST}",MAX=${MAX_SCENE_NODES},TMAX=${MAX_SCENE_TEXT};
+var ids=new WeakMap(),byId={},state={},seq=0,count=0,selected=null,box=null,hover=null,timer=0,pick=false,texts={};
 var SKIP=/^(SCRIPT|STYLE|LINK|META|TEMPLATE|NOSCRIPT|TITLE)$/;
 function num(v,d){return typeof v==="number"&&isFinite(v)?v:d}
 function idOf(el){var id=ids.get(el);if(!id){id="n"+(++seq);ids.set(el,id)}byId[id]=el;return id}
 function label(el){var n=el.getAttribute("data-scene-name");if(n)return n;var t=el.tagName.toLowerCase();if(el.id)return t+"#"+el.id;var c=el.classList&&el.classList[0];return c?t+"."+c:t}
+function ownText(el){for(var i=0;i<el.childNodes.length;i++){var c=el.childNodes[i];if(c.nodeType===3&&c.nodeValue&&c.nodeValue.trim())return c}return null}
+function textOf(el,id){var t=texts[id];return t&&t.n.parentNode===el?t.n:ownText(el)}
 function node(el,depth){count++;var id=idOf(el),s=state[id],r=el.getBoundingClientRect(),cs=getComputedStyle(el),kids=[];
-if(depth<14)for(var i=0;i<el.children.length&&count<MAX;i++){var c=el.children[i];if(c===box||SKIP.test(c.tagName))continue;kids.push(node(c,depth+1))}
-var e=s||{};
-return{id:id,name:label(el),x:num(e.x,0),y:num(e.y,0),rotation:num(e.rotation,0),scaleX:num(e.scaleX,1),scaleY:num(e.scaleY,1),anchorX:num(e.anchorX,.5),anchorY:num(e.anchorY,.5),visible:typeof e.visible==="boolean"?e.visible:cs.visibility!=="hidden"&&cs.display!=="none",opacity:num(e.opacity,num(parseFloat(cs.opacity),1)),width:Math.round(r.width),height:Math.round(r.height),edited:!!s,children:kids}}
+if(depth<14)for(var i=0;i<el.children.length&&count<MAX;i++){var c=el.children[i];if(c===box||c===hover||SKIP.test(c.tagName))continue;kids.push(node(c,depth+1))}
+var e=s||{},tn=SKIP.test(el.tagName)?null:textOf(el,id);
+return{id:id,name:label(el),x:num(e.x,0),y:num(e.y,0),rotation:num(e.rotation,0),scaleX:num(e.scaleX,1),scaleY:num(e.scaleY,1),anchorX:num(e.anchorX,.5),anchorY:num(e.anchorY,.5),visible:typeof e.visible==="boolean"?e.visible:cs.visibility!=="hidden"&&cs.display!=="none",opacity:num(e.opacity,num(parseFloat(cs.opacity),1)),width:Math.round(r.width),height:Math.round(r.height),text:tn?(texts[id]?tn.nodeValue:tn.nodeValue.trim()).slice(0,TMAX):null,edited:!!s,children:kids}}
 function post(){if(!document.body)return;count=0;byId={};var tree=node(document.body,0);parent.postMessage({source:SRC,type:"tree",nodes:[tree]},"*")}
-function later(){clearTimeout(timer);timer=setTimeout(post,150)}
+function later(){if(!timer)timer=setTimeout(function(){timer=0;post()},150)}
 function apply(el,s){var st=el.style;
 st.translate=s&&(num(s.x,0)||num(s.y,0))?num(s.x,0)+"px "+num(s.y,0)+"px":"";
 st.rotate=s&&num(s.rotation,0)?num(s.rotation,0)+"deg":"";
@@ -139,16 +163,27 @@ st.visibility=s&&typeof s.visible==="boolean"?(s.visible?"visible":"hidden"):"";
 st.opacity=s&&typeof s.opacity==="number"?String(s.opacity):""}
 function frame(){if(!selected||!byId[selected]||!box){if(box)box.style.display="none";return}
 var r=byId[selected].getBoundingClientRect();box.style.display="block";box.style.left=r.left+"px";box.style.top=r.top+"px";box.style.width=r.width+"px";box.style.height=r.height+"px";requestAnimationFrame(frame)}
+function mark(){var b=document.createElement("div");b.setAttribute("aria-hidden","true");b.style.cssText="position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;display:none";document.body.appendChild(b);return b}
+function known(el){while(el&&el.nodeType===1){var id=ids.get(el);if(id&&byId[id]===el)return id;el=el.parentElement}return null}
+function target(e){var el=e.target;if(!el||el.nodeType!==1||el===document.documentElement)el=document.body;return known(el)}
+function stop(e){if(!pick)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+if(e.type==="click"){var id=target(e);if(id){select(id);parent.postMessage({source:SRC,type:"picked",id:id},"*")}}}
+function over(e){if(!pick||!document.body)return;var id=target(e);if(!hover){hover=mark();hover.style.border="1px solid #38bdf8";hover.style.background="rgba(56,189,248,.12)"}
+if(!id||id===selected){hover.style.display="none";return}var r=byId[id].getBoundingClientRect();hover.style.display="block";hover.style.left=r.left+"px";hover.style.top=r.top+"px";hover.style.width=r.width+"px";hover.style.height=r.height+"px"}
+function setPick(on){pick=on;if(document.documentElement)document.documentElement.style.cursor=on?"crosshair":"";if(!on&&hover)hover.style.display="none"}
 function select(id){selected=id&&byId[id]?id:null;
-if(selected&&!box){box=document.createElement("div");box.setAttribute("aria-hidden","true");box.style.cssText="position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;border:2px dashed #38bdf8;box-shadow:0 0 0 1px rgba(0,0,0,.45);display:none";document.body.appendChild(box)}
+if(selected&&!box){box=mark();box.style.border="2px dashed #38bdf8";box.style.boxShadow="0 0 0 1px rgba(0,0,0,.45)"}
+if(hover)hover.style.display="none";
 frame()}
 addEventListener("message",function(e){if(e.source!==parent)return;var d=e.data;if(!d||d.source!==HOST)return;
 if(d.type==="request")post();
 else if(d.type==="select")select(typeof d.id==="string"?d.id:null);
-else if(d.type==="patch"&&typeof d.id==="string"&&byId[d.id]&&d.patch&&typeof d.patch==="object"){var s=state[d.id]||(state[d.id]={});for(var k in d.patch){var v=d.patch[k];if(k==="visible"){if(typeof v==="boolean")s.visible=v}else if(/^(x|y|rotation|scaleX|scaleY|anchorX|anchorY|opacity)$/.test(k)&&typeof v==="number"&&isFinite(v))s[k]=v}apply(byId[d.id],s);post()}
-else if(d.type==="reset"&&typeof d.id==="string"&&byId[d.id]){delete state[d.id];apply(byId[d.id],null);post()}});
-new MutationObserver(later).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["id","class","data-scene-name"]});
-addEventListener("resize",later);addEventListener("load",post);post();
+else if(d.type==="pick")setPick(d.on===true);
+else if(d.type==="patch"&&typeof d.id==="string"&&byId[d.id]&&d.patch&&typeof d.patch==="object"){var s=state[d.id]||(state[d.id]={});for(var k in d.patch){var v=d.patch[k];if(k==="visible"){if(typeof v==="boolean")s.visible=v}else if(k==="text"){var tn=typeof v==="string"?textOf(byId[d.id],d.id):null;if(tn){if(!texts[d.id])texts[d.id]={n:tn,o:tn.nodeValue};tn.nodeValue=v.slice(0,TMAX)}}else if(/^(x|y|rotation|scaleX|scaleY|anchorX|anchorY|opacity)$/.test(k)&&typeof v==="number"&&isFinite(v))s[k]=v}apply(byId[d.id],s);post()}
+else if(d.type==="reset"&&typeof d.id==="string"&&byId[d.id]){var t=texts[d.id];if(t){if(t.n.parentNode)t.n.nodeValue=t.o;delete texts[d.id]}delete state[d.id];apply(byId[d.id],null);post()}});
+new MutationObserver(later).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["id","class","data-scene-name"]});
+["pointerdown","pointerup","mousedown","mouseup","touchstart","touchend","click","dblclick","contextmenu"].forEach(function(t){addEventListener(t,stop,{capture:true,passive:false})});
+addEventListener("mousemove",over,true);addEventListener("resize",later);addEventListener("load",post);post();
 })();`;
 
 /** Adds the bridge to generated game HTML without touching the game's own code. */
