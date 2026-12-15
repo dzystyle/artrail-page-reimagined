@@ -290,6 +290,16 @@
 }
 .home-game-play { background: var(--game-preview-shade); color: var(--game-preview-ink); }
 .home-game-remix { background: linear-gradient(135deg, var(--game-remix-start), var(--game-remix-end)); color: var(--game-preview-ink); }
+.game-discovery {
+  --discovery-dot: color-mix(in oklch, var(--foreground) 9%, transparent);
+  --discovery-caption: oklch(0.12 0 0 / 92%);
+  --discovery-ink: oklch(0.98 0 0);
+  --project-mint: oklch(0.64 0.2 145);
+  background-image: radial-gradient(var(--discovery-dot) 0.6px, transparent 0.6px);
+  background-size: 18px 18px;
+}
+.dark .game-discovery { --project-mint: oklch(0.8 0.24 145); }
+.game-discovery-caption { background: linear-gradient(to top, var(--discovery-caption), transparent); color: var(--discovery-ink); }
 .workspace-nodes { position: relative; }
 .build-page-composer > div { margin-top: 0; margin-bottom: 0; }
 .build-page-composer-game > div { margin-top: 24px; margin-bottom: 32px; }
