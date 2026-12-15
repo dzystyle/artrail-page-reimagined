@@ -10,7 +10,7 @@ const games = [
 describe("game discovery", () => {
   it("combines genre and case-insensitive trimmed search", () => {
     render(<GameDiscovery games={games} onSelect={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "动作", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^动作$/ }));
     expect(screen.queryByRole("button", { name: "查看 Beta 详情" })).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole("textbox", { name: "搜索游戏模板" }), { target: { value: " ALPHA " } });
     expect(screen.getByRole("button", { name: "查看 Alpha 详情" })).toBeInTheDocument();
