@@ -3,22 +3,31 @@ import { ArrowUpRight, CornerDownLeft, Maximize2, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogClose } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { GameDiscovery } from "@/components/game-discovery";
+import { templateGenres } from "@/lib/game-discovery-data";
+import { homeGameRows, moreHomeGames } from "@/lib/home-game-previews";
 const imgs = import.meta.glob("@/assets/game-*.jpg", { eager: true, import: "default" }) as Record<string, string>;
 const img = (n: number) => Object.entries(imgs).find(([k]) => k.endsWith(`/game-${n}.jpg`))?.[1] ?? "";
 const genreDesc: Record<string, string> = {
-  动作: "节奏紧凑的动作体验，流畅的操控手感、富有冲击力的打击反馈与层层递进的关卡挑战。",
-  街机: "上手即玩的街机玩法，短局快节奏、分数追逐与不断叠加的成长乐趣。",
-  策略: "在资源、地形与时机之间做出抉择，用布局与战术智胜对手。",
-  模拟: "经营与建造并行，在自由的沙盒世界里规划、发展并见证成长。",
-  体育: "竞速与对抗的爽快体验，精准的物理反馈与紧张的赛点时刻。",
+  射击: "节奏紧凑的射击体验，流畅的操控手感、富有冲击力的打击反馈与层层递进的关卡挑战。",
+  平台跳跃: "精准的跳跃手感与层层递进的关卡，检查点、收集物与隐藏路线带来反复挑战的乐趣。",
+  视觉小说: "以角色与选择推动的故事体验，分支对话、多结局与章节回看。",
+  超休闲: "上手即玩的短局玩法，一根手指就能操作，分数追逐与不断叠加的成长乐趣。",
+  竞速: "竞速与对抗的爽快体验，精准的物理反馈与紧张的赛点时刻。",
+  恐怖: "有限视野与环境音效营造的紧张氛围，在探索、躲藏与解谜之间推进。",
 };
-export type ExploreGame = { name: string; tag: string; image: string; desc: string; prompt: string };
+export type ExploreGame = { name: string; tag: string; image: string; desc: string; prompt: string; top?: boolean; community?: boolean; plays?: number };
+const base: [string, string][] = [
+  ["Iron Rift FPS", "射击"], ["太空蠕虫 3D", "超休闲"], ["Side Scroller", "平台跳跃"], ["侠盗", "视觉小说"],
+  ["峡谷赛道", "竞速"], ["超级地牢", "恐怖"], ["穴居人大战荒野", "射击"], ["二维太空蠕虫", "超休闲"],
+  ["沙海", "视觉小说"], ["霜垒堡", "平台跳跃"], ["Wildclaw：巨像狩猎", "射击"], ["游戏开发游戏", "超休闲"],
+];
+const community = [...new Map([...homeGameRows.flatMap(row => row.games), ...moreHomeGames].map(game => [game.title, game])).values()]
+  .filter(game => !base.some(([name]) => name === game.title));
 export const games: ExploreGame[] = [
-  ["Iron Rift FPS", "动作"], ["太空蠕虫 3D", "街机"], ["Side Scroller", "动作"], ["侠盗", "策略"],
-  ["峡谷赛道", "体育"], ["超级地牢", "街机"], ["穴居人大战荒野", "动作"], ["二维太空蠕虫", "街机"],
-  ["沙海", "模拟"], ["霜垒堡", "策略"], ["Wildclaw：巨像狩猎", "动作"], ["游戏开发游戏", "模拟"],
-].map(([name = "", tag = ""], i) => ({
-  name, tag, image: img(i + 1),
+  ...base.map(([name, tag], i) => ({ name, tag, image: img(i + 1), community: false })),
+  ...community.map((game, i) => ({ name: game.title, tag: templateGenres[i % templateGenres.length] ?? "超休闲", image: game.image, community: true })),
+].map(({ name, tag, image, community }, i) => ({
+  name, tag, image, community, top: i % 2 === 0, plays: ((i * 7919) % 97 + 3) * 120,
   desc: name === "太空蠕虫 3D"
     ? "在快节奏、竞争激烈的 3D 蠕虫竞技场中吞噬一个鲜活的宇宙。以星尘成长，吞下天体以获得可永久叠加的能力，加速穿越危险区域，并在自由混战或 6v6 团队战中智胜对手蠕虫。"
     : `《${name}》—— ${genreDesc[tag] ?? ""}`,
@@ -26,14 +35,14 @@ export const games: ExploreGame[] = [
     ? "打造一款精致的、基于浏览器的 Three.js 游戏《太空蠕虫 3D》：这是一款设定在绚丽宇宙战场中的竞技贪吃蛇成长竞技场。玩家持续操控一条光滑、如果冻般的蠕虫，收集能量，撕咬更小的对手，并吞噬会化为身体节段且提供可叠加永久能力的天体。消耗身体长度可以进行加速。包含 12 条蠕虫自由混战和 6v6 团队战、智能 AI 对手、小行星、带警示标记的能量门、引力井、磁铁/护盾/免费加速拾取物、王冠悬赏、撕咬连击与播报、星尘外观、本地记录、可选加入的排行榜、小地图、清晰的危险区域与可吞噬物体指示、英文和简体中文 UI、减少动态效果、鼠标/键盘/手柄/双指触控操作、丰富粒子效果、响应式 HUD、自定义音乐和 SFX、快速分阶段加载，以及具有电影感的低眩光照明。"
     : `打造一款基于浏览器的${tag}游戏《${name}》：${genreDesc[tag] ?? ""}包含完整的主菜单、新手引导、可调难度、计分与本地记录、键盘/鼠标/触控操作、响应式 HUD、粒子特效、背景音乐与音效，以及流畅的分阶段加载。`,
 }));
-export function ExploreGames({ onContinue, onUsePrompt, onTemplate }: { onContinue?: (g: ExploreGame) => void; onUsePrompt?: (g: ExploreGame) => void; onTemplate?: (id: string) => void } = {}) {
+export function ExploreGames({ onContinue, onUsePrompt }: { onContinue?: (g: ExploreGame) => void; onUsePrompt?: (g: ExploreGame) => void } = {}) {
   const [open, setOpen] = useState<ExploreGame | null>(null);
   return <section aria-labelledby="explore-games" className="mt-6">
     <div className="mb-4 flex items-center justify-between">
       <h2 id="explore-games" className="text-xl font-semibold">探索游戏</h2>
       <span className="text-xs text-muted-foreground">发现灵感，开始创作</span>
     </div>
-    <GameDiscovery games={games} onSelect={setOpen} {...(onTemplate ? { onTemplate } : {})} />
+    <GameDiscovery games={games} onSelect={setOpen} onRemix={prompt => onUsePrompt?.({ name: "", tag: "", image: "", desc: "", prompt })} />
     <Dialog open={!!open} onOpenChange={v => !v && setOpen(null)}>
       <DialogContent className="flex h-[min(860px,calc(100vh-48px))] w-[calc(100vw-48px)] max-w-[1880px] gap-3 rounded-[28px] border-border bg-background p-3 sm:rounded-[28px] [&>button:last-child]:hidden">
         {open && <>

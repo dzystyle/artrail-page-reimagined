@@ -1,27 +1,73 @@
-import { fireEvent, render, screen, cleanup } from "@testing-library/react";
+import { fireEvent, render, screen, cleanup, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GameDiscovery } from "@/components/game-discovery";
+import { freeProps, newsPosts } from "@/lib/game-discovery-data";
 
 afterEach(cleanup);
 const games = [
-  { name: "Alpha", tag: "动作", image: "/alpha.jpg", desc: "", prompt: "" },
-  { name: "Beta", tag: "策略", image: "/beta.jpg", desc: "", prompt: "" },
+  { name: "Alpha", tag: "射击", image: "/alpha.jpg", desc: "", prompt: "", top: true, plays: 100 },
+  { name: "Beta", tag: "竞速", image: "/beta.jpg", desc: "", prompt: "", community: true, plays: 900 },
 ];
+const openTab = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
 describe("game discovery", () => {
-  it("combines genre and case-insensitive trimmed search", () => {
+  it("combines template filters and case-insensitive trimmed search", () => {
     render(<GameDiscovery games={games} onSelect={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: /^动作$/ }));
+    openTab("模板");
+    fireEvent.click(screen.getByRole("button", { name: /^射击$/ }));
     expect(screen.queryByRole("button", { name: "查看 Beta 详情" })).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole("textbox", { name: "搜索游戏模板" }), { target: { value: " ALPHA " } });
     expect(screen.getByRole("button", { name: "查看 Alpha 详情" })).toBeInTheDocument();
-    fireEvent.change(screen.getByRole("textbox", { name: "搜索游戏模板" }), { target: { value: "Beta" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "搜索游戏模板" }), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /^社区$/ }));
     expect(screen.queryByRole("button", { name: "查看 Alpha 详情" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "查看 Beta 详情" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^TOP赚钱\s*1$/ }));
+    expect(screen.getByRole("button", { name: "查看 Alpha 详情" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "查看 Beta 详情" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^我的游戏$/ }));
+    expect(screen.queryByRole("button", { name: /详情$/ })).not.toBeInTheDocument();
   });
   it("opens the selected existing game rather than triggering generation", () => {
     const select = vi.fn();
-    render(<GameDiscovery games={games} onSelect={select} />);
+    const remix = vi.fn();
+    render(<GameDiscovery games={games} onSelect={select} onRemix={remix} />);
+    openTab("模板");
     fireEvent.click(screen.getByRole("button", { name: "查看 Beta 详情" }));
     expect(select).toHaveBeenCalledExactlyOnceWith(games[1]);
+    expect(remix).not.toHaveBeenCalled();
+  });
+  it("shows three ranking boards starting from the chosen board", () => {
+    render(<GameDiscovery games={games} onSelect={vi.fn()} />);
+    expect(screen.getAllByRole("region").map(board => board.getAttribute("aria-label"))).toEqual(["区域玩法热度榜", "蓝海机会", "微信小游戏变现"]);
+    fireEvent.click(screen.getByRole("button", { name: "社媒爆款榜" }));
+    expect(screen.getAllByRole("region").map(board => board.getAttribute("aria-label"))).toEqual(["社媒爆款榜", "全球 H5 精选试玩", "市场风向"]);
+  });
+  it("filters news by community and hands the article prompt to the composer", () => {
+    const remix = vi.fn();
+    render(<GameDiscovery games={games} onSelect={vi.fn()} onRemix={remix} />);
+    openTab("资讯");
+    fireEvent.click(within(screen.getByLabelText("资讯来源")).getByRole("button", { name: "Steam" }));
+    const steam = newsPosts.filter(post => post.source === "Steam");
+    expect(screen.getAllByRole("article")).toHaveLength(steam.length);
+    fireEvent.click(screen.getByRole("button", { name: `做同款：${steam[0]?.title}` }));
+    expect(remix).toHaveBeenCalledExactlyOnceWith(steam[0]?.prompt);
+  });
+  it("counts free props by category", () => {
+    render(<GameDiscovery games={games} onSelect={vi.fn()} />);
+    openTab("免费资产");
+    expect(screen.getAllByRole("button", { name: /^查看 / })).toHaveLength(freeProps.length);
+    fireEvent.click(screen.getByRole("button", { name: "载具" }));
+    expect(screen.getAllByRole("button", { name: /^查看 / })).toHaveLength(freeProps.filter(item => item.category === "载具").length);
+  });
+  it("sends only a non-empty trimmed description from the bottom bar", () => {
+    const remix = vi.fn();
+    render(<GameDiscovery games={games} onSelect={vi.fn()} onRemix={remix} />);
+    const input = screen.getByRole("textbox", { name: "描述你想做的游戏" });
+    fireEvent.change(input, { target: { value: "   " } });
+    fireEvent.submit(input);
+    expect(remix).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "  太空射击  " } });
+    fireEvent.submit(input);
+    expect(remix).toHaveBeenCalledExactlyOnceWith("太空射击");
   });
 });

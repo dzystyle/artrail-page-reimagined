@@ -97,7 +97,7 @@ function BuildPage() {
                 : <div key={w.name} className="group min-w-0">{card}</div>;
             })}
           </div>
-        </section> : <ExploreGames onTemplate={setAssetTemplate} onContinue={g => { setBaseGame(g); toComposer(); }} onUsePrompt={g => { setSeed({ text: g.prompt, n: Date.now() }); toComposer(); }} />}
+        </section> : <ExploreGames onContinue={g => { setBaseGame(g); toComposer(); }} onUsePrompt={g => { setSeed({ text: g.prompt, n: Date.now() }); toComposer(); }} />}
         {!story && <section aria-labelledby="asset-templates" className="mt-10 border-t border-border pt-8">
           <h2 id="asset-templates" className="mb-5 text-xl font-semibold">资产模板</h2>
           <div className="grid grid-cols-2 gap-x-4 gap-y-7 xl:grid-cols-4">
