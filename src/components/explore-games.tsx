@@ -42,7 +42,10 @@ export function ExploreGames({ onContinue, onUsePrompt }: { onContinue?: (g: Exp
       <h2 id="explore-games" className="text-xl font-semibold">探索游戏</h2>
       <span className="text-xs text-muted-foreground">发现灵感，开始创作</span>
     </div>
-    <GameDiscovery games={games} onSelect={setOpen} onRemix={prompt => onUsePrompt?.({ name: "", tag: "", image: "", desc: "", prompt })} />
+    <GameDiscovery games={games} onSelect={setOpen} onRemix={prompt => onUsePrompt?.({ name: "", tag: "", image: "", desc: "", prompt })} onRemixGame={game => {
+      onContinue?.(game);
+      onUsePrompt?.({ ...game, prompt: `参考《${game.name}》做一个游戏。\n游戏类型：${game.tag}\n玩法参考：${game.desc}` });
+    }} />
     <Dialog open={!!open} onOpenChange={v => !v && setOpen(null)}>
       <DialogContent className="flex h-[min(860px,calc(100vh-48px))] w-[calc(100vw-48px)] max-w-[1880px] gap-3 rounded-[28px] border-border bg-background p-3 sm:rounded-[28px] [&>button:last-child]:hidden">
         {open && <>

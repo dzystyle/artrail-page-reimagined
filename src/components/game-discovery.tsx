@@ -19,7 +19,7 @@ const chip = (active: boolean) => cn(
 );
 const sample = "text-[11px] text-muted-foreground";
 
-export function GameDiscovery({ games, onSelect, onRemix }: { games: ExploreGame[]; onSelect: (game: ExploreGame) => void; onRemix?: (prompt: string) => void }) {
+export function GameDiscovery({ games, onSelect, onRemix, onRemixGame }: { games: ExploreGame[]; onSelect: (game: ExploreGame) => void; onRemix?: (prompt: string) => void; onRemixGame?: (game: ExploreGame) => void }) {
   const [section, setSection] = useState<Section>("排行榜");
   const [genre, setGenre] = useState("全部");
   const [query, setQuery] = useState("");
@@ -91,10 +91,10 @@ export function GameDiscovery({ games, onSelect, onRemix }: { games: ExploreGame
                 <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground">{region}</span>
               </div>
               <ol className="space-y-1">
-                {entries.map((game, rank) => <li key={`${title}-${game.name}`}>
-                  <button type="button" onClick={() => onSelect(game)} aria-label={`${title}第 ${rank + 1} 名 ${game.name}`} className="grid w-full grid-cols-[2rem_3.5rem_minmax(0,1fr)] items-center gap-3 rounded-xl p-2 text-left transition-colors hover:bg-secondary/70 focus-visible:outline-2 focus-visible:outline-ring">
+                {entries.map((game, rank) => <li key={`${title}-${game.name}`} className="flex min-w-0 items-center gap-1 rounded-xl pr-2 transition-colors hover:bg-secondary/70">
+                  <button type="button" onClick={() => onSelect(game)} aria-label={`${title}第 ${rank + 1} 名 ${game.name}`} className="grid min-w-0 flex-1 grid-cols-[1.5rem_3rem_minmax(0,1fr)] items-center gap-2 rounded-xl p-2 text-left focus-visible:outline-2 focus-visible:outline-ring sm:grid-cols-[2rem_3.5rem_minmax(0,1fr)]">
                     <span className={cn("text-center text-[26px] font-black italic leading-none tabular-nums", rank === 0 ? "text-project-mint" : rank < 3 ? "text-(--discovery-gold)" : "text-muted-foreground/60")}>{rank + 1}</span>
-                    <img src={game.image} alt="" width={112} height={112} loading="lazy" className="size-14 rounded-xl object-cover ring-1 ring-border/50" />
+                    <img src={game.image} alt="" width={112} height={112} loading="lazy" className="size-12 rounded-xl object-cover ring-1 ring-border/50 sm:size-14" />
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold">{game.name}</span>
                       <span className="mt-1.5 flex gap-1.5 overflow-hidden">
@@ -103,6 +103,7 @@ export function GameDiscovery({ games, onSelect, onRemix }: { games: ExploreGame
                       </span>
                     </span>
                   </button>
+                  <Button type="button" variant="secondary" size="sm" aria-label={`${title}二创 ${game.name}`} onClick={() => onRemixGame?.(game)} disabled={!onRemixGame} className="h-8 shrink-0 rounded-full px-3 text-xs">二创</Button>
                 </li>)}
               </ol>
             </section>;

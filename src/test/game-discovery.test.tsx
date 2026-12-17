@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, cleanup, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GameDiscovery } from "@/components/game-discovery";
+import { ExploreGames, games as exploreGames } from "@/components/explore-games";
 import { freeProps, newsPosts } from "@/lib/game-discovery-data";
 
 afterEach(cleanup);
@@ -10,6 +11,24 @@ const games = [
 ];
 const openTab = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
 describe("game discovery", () => {
+  it("remixes the selected ranking game without opening its details", () => {
+    const select = vi.fn();
+    const remixGame = vi.fn();
+    render(<GameDiscovery games={games} onSelect={select} onRemixGame={remixGame} />);
+    fireEvent.click(screen.getByRole("button", { name: "区域玩法热度榜二创 Beta" }));
+    expect(remixGame).toHaveBeenCalledExactlyOnceWith(games[1]);
+    expect(select).not.toHaveBeenCalled();
+  });
+  it("hands the ranking cover, name, genre and description to the composer", () => {
+    const continueGame = vi.fn();
+    const usePrompt = vi.fn();
+    render(<ExploreGames onContinue={continueGame} onUsePrompt={usePrompt} />);
+    const game = exploreGames[0]!;
+    fireEvent.click(screen.getByRole("button", { name: `区域玩法热度榜二创 ${game.name}` }));
+    expect(continueGame).toHaveBeenCalledExactlyOnceWith(game);
+    expect(usePrompt).toHaveBeenCalledExactlyOnceWith({ ...game, prompt: `参考《${game.name}》做一个游戏。\n游戏类型：${game.tag}\n玩法参考：${game.desc}` });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
   it("combines template filters and case-insensitive trimmed search", () => {
     render(<GameDiscovery games={games} onSelect={vi.fn()} />);
     openTab("模板");
