@@ -70,7 +70,8 @@ function BuildPage() {
         <span className="text-xs font-medium">互动影游</span></>}
         <BuildPrdDialog />
       </header>
-      <div className={story ? "mx-auto max-w-[1200px] px-5 pb-14 sm:px-10" : "mx-auto max-w-[1240px] px-5 pb-14 sm:px-8"}>
+      <div className={story ? "mx-auto max-w-[1200px] px-5 pb-14 sm:px-10" : "w-full px-5 pb-14 sm:px-8"}>
+        <div className={story ? undefined : "mx-auto max-w-[1176px]"}>
         {!story && <RandomHeroGame height={300} />}
         <section className={story ? "mx-auto max-w-[1040px] pb-10 pt-12 sm:pb-14 sm:pt-16" : "mx-auto max-w-[1080px] pt-2"}>
           {story && <div className="mb-5 flex items-center justify-center gap-2 text-project-mint">
@@ -84,6 +85,7 @@ function BuildPage() {
           <HomeComposer key={mode} simple types={buildCreationTypes} gameOnly={!story} scrollRoot={mainRef} baseGame={story ? null : baseGame} onRemoveBaseGame={() => setBaseGame(null)} seed={seed} initialType={story ? "互动故事" : "网页游戏"} onTypeChange={t => { if (t.name === "互动故事") void navigate({ to: "/build", search: { mode: "story" } }); else if (story) void navigate({ to: "/build", search: { mode: "build" } }); }} onCreate={story ? undefined : request => { void navigate({ to: "/game", search: { tab: "canvas", prompt: request.prompt, project: request.project } }); }} />
           </div>
         </section>
+        </div>
         {story ? <section aria-labelledby="explore-works" className="border-t border-border pt-7 sm:pt-8">
           <div className="mb-6 flex items-center justify-between gap-4">
             <h2 id="explore-works" className="text-base font-semibold">互动故事案例</h2>
@@ -98,7 +100,7 @@ function BuildPage() {
             })}
           </div>
         </section> : <ExploreGames onContinue={g => { setBaseGame(g); toComposer(); }} onUsePrompt={g => { setSeed({ text: g.prompt, n: Date.now() }); toComposer(); }} />}
-        {!story && <section aria-labelledby="asset-templates" className="mt-10 border-t border-border pt-8">
+        {!story && <section aria-labelledby="asset-templates" className="mx-auto mt-10 max-w-[1176px] border-t border-border pt-8">
           <h2 id="asset-templates" className="mb-5 text-xl font-semibold">资产模板</h2>
           <div className="grid grid-cols-2 gap-x-4 gap-y-7 xl:grid-cols-4">
             {templates.map((t, index) => <Button key={t.name} variant="ghost" onClick={() => setAssetTemplate(assetPresets[index]?.id ?? "characters")} aria-label={`使用${t.name}资产模板`} className="block h-auto min-w-0 whitespace-normal p-0 text-left"><img src={t.image} alt={t.name} width={400} height={504} loading="lazy" className="aspect-[1.6] w-full rounded-lg object-cover" /><h3 className="mt-3 text-base font-medium">{t.name}</h3><p className="mt-1 text-sm font-normal leading-relaxed text-muted-foreground">{t.desc}</p></Button>)}
