@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { ArrowUp, BarChart3, Boxes, ChevronDown, Eye, FileText, Flame, Gamepad2, Grid3X3, Heart, MessageSquare, Search, Shuffle, Sparkles, Trophy, Users, Wand2, Zap } from "lucide-react";
+import { ArrowUp, BarChart3, Boxes, ChevronDown, Eye, FileText, Flame, Gamepad2, Grid3X3, Heart, MessageSquare, Play, Search, Shuffle, Sparkles, Trophy, Users, Wand2, Zap } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,7 @@ const chip = (active: boolean) => cn(
 );
 const sample = "text-[11px] text-muted-foreground";
 
-export function GameDiscovery({ games, onSelect, onRemix, onRemixGame }: { games: ExploreGame[]; onSelect: (game: ExploreGame) => void; onRemix?: (prompt: string) => void; onRemixGame?: (game: ExploreGame) => void }) {
+export function GameDiscovery({ games, onSelect, onRemix, onRemixGame, onPlay }: { games: ExploreGame[]; onSelect: (game: ExploreGame) => void; onRemix?: (prompt: string) => void; onRemixGame?: (game: ExploreGame) => void; onPlay?: (game: ExploreGame) => void }) {
   const [section, setSection] = useState<Section>("排行榜");
   const [genre, setGenre] = useState("全部");
   const [query, setQuery] = useState("");
@@ -136,17 +136,23 @@ export function GameDiscovery({ games, onSelect, onRemix, onRemixGame }: { games
         <div className="columns-2 gap-3 md:columns-3 lg:columns-4 xl:columns-5">
           {visible.map(game => {
             const index = games.indexOf(game);
-            return <button key={game.name} type="button" aria-label={`查看 ${game.name} 详情`} onClick={() => onSelect(game)} className="group relative mb-3 block w-full break-inside-avoid overflow-hidden rounded-xl bg-card text-left ring-1 ring-border/50 focus-visible:ring-2 focus-visible:ring-ring">
-              <img src={game.image} alt={game.name} width={640} height={480} loading="lazy" className={cn("w-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-[1.04]", coverShapes[index % coverShapes.length])} />
-              {game.top && <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-(--discovery-gold) px-1.5 py-0.5 text-[10px] font-semibold text-(--discovery-gold-ink)"><Trophy className="size-2.5" />TOP赚钱</span>}
-              <span className="game-discovery-caption absolute inset-x-0 bottom-0 block px-2.5 pb-2.5 pt-10">
-                <span className="block truncate text-[13px] font-semibold">{game.name}</span>
-                <span className="mt-1 flex items-center justify-between gap-2 text-[10px] opacity-80">
-                  <span className="truncate">{game.tag}</span>
-                  {game.plays !== undefined && <span className="flex shrink-0 items-center gap-1"><Gamepad2 className="size-3" />{compactCount(game.plays)}</span>}
+            return <article key={game.name} className="game-template-card group relative mb-3 w-full break-inside-avoid overflow-hidden rounded-xl bg-card text-left ring-1 ring-border/50 focus-within:ring-2 focus-within:ring-ring">
+              <button type="button" aria-label={`查看 ${game.name} 详情`} onClick={() => onSelect(game)} className="block w-full text-left focus-visible:outline-2 focus-visible:outline-ring">
+                <img src={game.image} alt={game.name} width={640} height={480} loading="lazy" className={cn("w-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-[1.04]", coverShapes[index % coverShapes.length])} />
+                {game.top && <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-(--discovery-gold) px-1.5 py-0.5 text-[10px] font-semibold text-(--discovery-gold-ink)"><Trophy className="size-2.5" />TOP赚钱</span>}
+                <span className="game-discovery-caption absolute inset-x-0 bottom-0 block px-2.5 pb-2.5 pt-10">
+                  <span className="block truncate text-[13px] font-semibold">{game.name}</span>
+                  <span className="template-card-meta mt-1 flex items-center justify-between gap-2 text-[10px] opacity-80">
+                    <span className="truncate">{game.tag}</span>
+                    {game.plays !== undefined && <span className="flex shrink-0 items-center gap-1"><Gamepad2 className="size-3" />{compactCount(game.plays)}</span>}
+                  </span>
                 </span>
-              </span>
-            </button>;
+              </button>
+              <div data-testid={`template-actions-${game.name}`} className="template-card-actions invisible pointer-events-none absolute inset-0 z-10 opacity-0 transition-opacity duration-200 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+                <button type="button" aria-label={`二创 ${game.name}`} disabled={!onRemixGame} onClick={() => onRemixGame?.(game)} className="pointer-events-auto absolute right-2.5 top-2.5 inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-(--discovery-glass-border) bg-(--discovery-glass) px-4 text-sm font-semibold text-(--discovery-ink) shadow-lg backdrop-blur-md transition-colors hover:bg-(--discovery-glass-hover) focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"><Wand2 className="size-4" />二创</button>
+                <button type="button" aria-label={`试玩 ${game.name}`} disabled={!onPlay} onClick={() => onPlay?.(game)} className="pointer-events-auto absolute bottom-3 right-3 inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-(--discovery-play) px-5 text-sm font-semibold text-(--discovery-play-ink) shadow-lg transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"><Play className="size-4 fill-current" />试玩</button>
+              </div>
+            </article>;
           })}
         </div>
         {visible.length === 0 && <p className="py-16 text-center text-sm text-muted-foreground">{genre === "我的游戏" ? "你创作的游戏完成后会显示在这里。" : "没有匹配的游戏模板，请更换分类或关键词。"}</p>}

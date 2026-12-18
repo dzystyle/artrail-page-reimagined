@@ -29,6 +29,33 @@ describe("game discovery", () => {
     expect(usePrompt).toHaveBeenCalledExactlyOnceWith({ ...game, prompt: `参考《${game.name}》做一个游戏。\n游戏类型：${game.tag}\n玩法参考：${game.desc}` });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+  it("plays or remixes from the template hover actions without opening details", () => {
+    const select = vi.fn();
+    const play = vi.fn();
+    const remixGame = vi.fn();
+    render(<GameDiscovery games={games} onSelect={select} onPlay={play} onRemixGame={remixGame} />);
+    openTab("模板");
+    fireEvent.click(screen.getByRole("button", { name: "试玩 Beta" }));
+    expect(play).toHaveBeenCalledExactlyOnceWith(games[1]);
+    fireEvent.click(screen.getByRole("button", { name: "二创 Alpha" }));
+    expect(remixGame).toHaveBeenCalledExactlyOnceWith(games[0]);
+    expect(select).not.toHaveBeenCalled();
+  });
+  it("opens the template playtest and returns to the composer through remix", () => {
+    const continueGame = vi.fn();
+    const usePrompt = vi.fn();
+    render(<ExploreGames onContinue={continueGame} onUsePrompt={usePrompt} />);
+    const game = exploreGames[0]!;
+    fireEvent.click(screen.getByRole("tab", { name: "模板" }));
+    fireEvent.click(screen.getByRole("button", { name: `试玩 ${game.name}` }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "星光收集" })).toBeInTheDocument();
+    expect(within(dialog).getByText("当前试玩为通用平台跳跃示例，用于体验操作和试玩流程，并非该模板的完整游戏。")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "基于此模板二创" }));
+    expect(continueGame).toHaveBeenCalledExactlyOnceWith(game);
+    expect(usePrompt).toHaveBeenCalledExactlyOnceWith({ ...game, prompt: `参考《${game.name}》做一个游戏。\n游戏类型：${game.tag}\n玩法参考：${game.desc}` });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
   it("combines template filters and case-insensitive trimmed search", () => {
     render(<GameDiscovery games={games} onSelect={vi.fn()} />);
     openTab("模板");

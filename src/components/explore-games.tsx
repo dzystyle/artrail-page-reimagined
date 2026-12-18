@@ -3,6 +3,7 @@ import { ArrowUpRight, CornerDownLeft, Maximize2, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogClose } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { GameDiscovery } from "@/components/game-discovery";
+import { GamePlaytest } from "@/components/game-playtest";
 import { templateGenres } from "@/lib/game-discovery-data";
 import { homeGameRows, moreHomeGames } from "@/lib/home-game-previews";
 const imgs = import.meta.glob("@/assets/game-*.jpg", { eager: true, import: "default" }) as Record<string, string>;
@@ -37,15 +38,17 @@ export const games: ExploreGame[] = [
 }));
 export function ExploreGames({ onContinue, onUsePrompt }: { onContinue?: (g: ExploreGame) => void; onUsePrompt?: (g: ExploreGame) => void } = {}) {
   const [open, setOpen] = useState<ExploreGame | null>(null);
+  const [play, setPlay] = useState<ExploreGame | null>(null);
+  const remix = (game: ExploreGame) => {
+    onContinue?.(game);
+    onUsePrompt?.({ ...game, prompt: `参考《${game.name}》做一个游戏。\n游戏类型：${game.tag}\n玩法参考：${game.desc}` });
+  };
   return <section aria-labelledby="explore-games" className="mt-6">
     <div className="mb-4 flex items-center justify-between">
       <h2 id="explore-games" className="text-xl font-semibold">探索游戏</h2>
       <span className="text-xs text-muted-foreground">发现灵感，开始创作</span>
     </div>
-    <GameDiscovery games={games} onSelect={setOpen} onRemix={prompt => onUsePrompt?.({ name: "", tag: "", image: "", desc: "", prompt })} onRemixGame={game => {
-      onContinue?.(game);
-      onUsePrompt?.({ ...game, prompt: `参考《${game.name}》做一个游戏。\n游戏类型：${game.tag}\n玩法参考：${game.desc}` });
-    }} />
+    <GameDiscovery games={games} onSelect={setOpen} onPlay={setPlay} onRemix={prompt => onUsePrompt?.({ name: "", tag: "", image: "", desc: "", prompt })} onRemixGame={remix} />
     <Dialog open={!!open} onOpenChange={v => !v && setOpen(null)}>
       <DialogContent className="flex h-[min(860px,calc(100vh-48px))] w-[calc(100vw-48px)] max-w-[1880px] gap-3 rounded-[28px] border-border bg-background p-3 sm:rounded-[28px] [&>button:last-child]:hidden">
         {open && <>
@@ -69,6 +72,15 @@ export function ExploreGames({ onContinue, onUsePrompt }: { onContinue?: (g: Exp
             </div>
             <Button className="mt-3 h-12 rounded-xl text-base" onClick={() => { onContinue?.(open); setOpen(null); }}>在这款游戏上继续做</Button>
           </aside>
+        </>}
+      </DialogContent>
+    </Dialog>
+    <Dialog open={!!play} onOpenChange={value => !value && setPlay(null)}>
+      <DialogContent className="h-[calc(100dvh-16px)] w-[calc(100vw-16px)] min-w-0 max-w-[1440px] gap-0 overflow-hidden rounded-2xl border-border bg-background p-0 sm:h-[calc(100dvh-32px)] sm:w-[calc(100vw-32px)] [&>button:last-child]:hidden">
+        {play && <>
+          <DialogTitle className="sr-only">{play.name} · 试玩</DialogTitle>
+          <DialogDescription className="sr-only">通用平台跳跃示例，可开始试玩、重新挑战、全屏或转为二创；不是该模板的完整游戏。</DialogDescription>
+          <GamePlaytest template={play} onClose={() => setPlay(null)} onRemix={() => { remix(play); setPlay(null); }} />
         </>}
       </DialogContent>
     </Dialog>

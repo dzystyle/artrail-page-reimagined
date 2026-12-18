@@ -297,12 +297,28 @@
   --project-mint: oklch(0.64 0.2 145);
   --discovery-gold: oklch(0.82 0.16 85);
   --discovery-gold-ink: oklch(0.22 0.05 85);
+  --discovery-glass: oklch(0.12 0 0 / 82%);
+  --discovery-glass-hover: oklch(0.24 0 0 / 94%);
+  --discovery-glass-border: oklch(1 0 0 / 18%);
+  --discovery-play: oklch(0.98 0 0);
+  --discovery-play-ink: oklch(0.16 0 0);
   --discovery-paper: oklch(1 0 0);
   background-image: radial-gradient(var(--discovery-dot) 0.6px, transparent 0.6px);
   background-size: 18px 18px;
 }
 .dark .game-discovery { --project-mint: oklch(0.8 0.24 145); }
 .game-discovery-caption { background: linear-gradient(to top, var(--discovery-caption), transparent); color: var(--discovery-ink); }
+@media (hover: hover) {
+  .game-template-card:hover .game-discovery-caption, .game-template-card:focus-within .game-discovery-caption { padding-right: 7rem; }
+}
+@media (hover: none) {
+  .template-card-actions { opacity: 1; pointer-events: none; visibility: visible; }
+  .game-template-card .game-discovery-caption { padding-right: 6.5rem; }
+  .game-template-card .template-card-meta { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .template-card-actions { transition: none; }
+}
 .workspace-nodes { position: relative; }
 .build-page-composer > div { margin-top: 0; margin-bottom: 0; }
 .build-page-composer-game > div { margin-top: 24px; margin-bottom: 32px; }
