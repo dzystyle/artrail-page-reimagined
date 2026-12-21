@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { ArrowUp, BarChart3, Boxes, ChevronDown, Eye, FileText, Flame, Gamepad2, Grid3X3, Heart, MessageSquare, Play, Search, Shuffle, Sparkles, Trophy, Users, Wand2, Zap } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { communities, compactCount, freeProps, hotTopics, newsPosts, propCategories, rankBoards, rankRegions, rankSignals, templateGenres, type FreeProp } from "@/lib/game-discovery-data";
+import { communities, compactCount, freeProps, hotTopics, newsPosts, propCategories, rankBoards, rankRegions, rankSignals, templateGenres, type FreeProp, type NewsPost } from "@/lib/game-discovery-data";
+import { NewsArticleDetail } from "@/components/news-article-detail";
 import type { ExploreGame } from "@/components/explore-games";
 
 const sections = [
@@ -32,6 +33,8 @@ export function GameDiscovery({ games, onSelect, onRemix, onRemixGame, onPlay }:
   const [propCategory, setPropCategory] = useState("全部");
   const [prop, setProp] = useState<FreeProp | null>(null);
   const [idea, setIdea] = useState("");
+  const [selectedPost, setSelectedPost] = useState<NewsPost | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const templateFilters = [
     { name: "全部", count: games.length }, { name: "社区" }, { name: "TOP赚钱", count: games.filter(game => game.top).length }, { name: "我的游戏" },
@@ -54,11 +57,15 @@ export function GameDiscovery({ games, onSelect, onRemix, onRemixGame, onPlay }:
   const hotPosts = [...newsPosts].sort((a, b) => hotRange === "近7天" ? b.likes - a.likes : b.views - a.views).slice(0, hotRange === "近7天" ? 4 : 6);
   const props = freeProps.filter(item => propCategory === "全部" || item.category === propCategory);
   const submitIdea = (event: FormEvent) => { event.preventDefault(); const text = idea.trim(); if (!text) return; onRemix?.(text); setIdea(""); };
+  const openPost = (nextPost: NewsPost) => {
+    setSelectedPost(nextPost);
+    panelRef.current?.scrollIntoView?.({ block: "start" });
+  };
 
   return <div className="game-discovery relative rounded-2xl border border-border/60 px-4 pt-2 sm:px-6">
     <div className="flex min-w-0 items-center justify-between gap-3 border-b border-border/50">
       <div role="tablist" aria-label="探索游戏栏目" className="flex min-w-0 gap-5 overflow-x-auto sm:gap-8">
-        {sections.map(({ name, icon: Icon }) => <button key={name} type="button" role="tab" aria-selected={section === name} onClick={() => setSection(name)}
+        {sections.map(({ name, icon: Icon }) => <button key={name} type="button" role="tab" aria-selected={section === name} onClick={() => { setSection(name); if (name !== "资讯") setSelectedPost(null); }}
           className={cn("-mb-px flex shrink-0 items-center gap-2 border-b-2 py-3.5 text-sm font-semibold transition-colors", section === name ? "border-project-mint text-project-mint" : "border-transparent text-muted-foreground hover:text-foreground")}>
           <Icon className="size-4" />{name}
         </button>)}
@@ -69,7 +76,7 @@ export function GameDiscovery({ games, onSelect, onRemix, onRemixGame, onPlay }:
       </button>
     </div>
 
-    <div role="tabpanel" aria-label={section} className="pb-24 pt-5">
+    <div ref={panelRef} role="tabpanel" aria-label={section} className="scroll-mt-4 pb-24 pt-5">
       {section === "排行榜" && <>
         <div className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <div aria-label="榜单" className="flex min-w-0 gap-2 overflow-x-auto pb-1">
@@ -159,7 +166,7 @@ export function GameDiscovery({ games, onSelect, onRemix, onRemixGame, onPlay }:
         {visible.length > 0 && <p className={cn(sample, "mt-2")}>“TOP赚钱”与试玩人数为版式示例，不代表真实收益或流量。</p>}
       </>}
 
-      {section === "资讯" && <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      {section === "资讯" && (selectedPost ? <NewsArticleDetail key={selectedPost.id} post={selectedPost} posts={newsPosts} games={games} onBack={() => setSelectedPost(null)} onOpenPost={openPost} onRemix={onRemix} onPlay={onPlay} /> : <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
           <div aria-label="资讯来源" className="mb-4 flex gap-2 overflow-x-auto pb-1">
             {["推荐", ...communities.map(item => item.name)].map(item => <button key={item} type="button" aria-pressed={newsTab === item} onClick={() => setNewsTab(item)} className={chip(newsTab === item)}>{item}</button>)}
@@ -170,8 +177,10 @@ export function GameDiscovery({ games, onSelect, onRemix, onRemixGame, onPlay }:
                 <span className="grid size-5 shrink-0 place-items-center rounded-md bg-project-mint/15 text-[10px] font-bold text-project-mint">{post.source.slice(0, 1)}</span>
                 <span className="font-medium text-foreground/80">{post.source}</span><span aria-hidden="true">·</span><span>{post.date}</span>
               </div>
-              <h3 className="mt-2.5 text-base font-semibold leading-snug">{post.title}</h3>
-              <p className="mt-2 line-clamp-2 text-[13px] leading-6 text-muted-foreground">{post.summary}</p>
+              <button type="button" onClick={() => openPost(post)} aria-label={`阅读资讯：${post.title}`} className="mt-2.5 block w-full text-left focus-visible:outline-2 focus-visible:outline-ring">
+                <h3 className="text-base font-semibold leading-snug transition-colors hover:text-project-mint">{post.title}</h3>
+                <p className="mt-2 line-clamp-2 text-[13px] leading-6 text-muted-foreground">{post.summary}</p>
+              </button>
               <div className="mt-3 flex flex-wrap gap-1.5">{post.topics.map(topic => <span key={topic} className="rounded-md bg-secondary px-2 py-0.5 text-[11px] text-muted-foreground"># {topic}</span>)}</div>
               <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-border/50 pt-3">
                 <div className="flex min-w-0 items-center gap-4 text-[11px] text-muted-foreground">
@@ -199,7 +208,7 @@ export function GameDiscovery({ games, onSelect, onRemix, onRemixGame, onPlay }:
               {hotTab === "热帖榜"
                 ? hotPosts.map((post, rank) => <li key={post.id} className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-2">
                   <span className={cn("text-sm font-black italic tabular-nums", rank < 3 ? "text-project-mint" : "text-muted-foreground/60")}>{rank + 1}</span>
-                  <span className="min-w-0"><span className="line-clamp-2 text-xs font-medium leading-5">{post.title}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{post.source} · {compactCount(hotRange === "近7天" ? post.likes : post.views)} 热度</span></span>
+                  <button type="button" onClick={() => openPost(post)} aria-label={`阅读热帖：${post.title}`} className="min-w-0 text-left focus-visible:outline-2 focus-visible:outline-ring"><span className="line-clamp-2 text-xs font-medium leading-5 hover:text-project-mint">{post.title}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{post.source} · {compactCount(hotRange === "近7天" ? post.likes : post.views)} 热度</span></button>
                 </li>)
                 : hotTopics.slice(0, hotRange === "近7天" ? 4 : 6).map((topic, rank) => <li key={topic} className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-center gap-2">
                   <span className={cn("text-sm font-black italic tabular-nums", rank < 3 ? "text-project-mint" : "text-muted-foreground/60")}>{rank + 1}</span>
@@ -215,7 +224,7 @@ export function GameDiscovery({ games, onSelect, onRemix, onRemixGame, onPlay }:
             </button>)}
           </section>
         </aside>
-      </div>}
+      </div>)}
 
       {section === "免费资产" && <>
         <div className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
@@ -238,11 +247,11 @@ export function GameDiscovery({ games, onSelect, onRemix, onRemixGame, onPlay }:
       </>}
     </div>
 
-    <form onSubmit={submitIdea} className="sticky bottom-4 z-10 mx-auto -mt-20 mb-4 grid w-full max-w-xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-full border border-border bg-popover/95 py-1.5 pl-4 pr-1.5 shadow-lg backdrop-blur">
+    {!selectedPost && <form onSubmit={submitIdea} className="sticky bottom-4 z-10 mx-auto -mt-20 mb-4 grid w-full max-w-xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-full border border-border bg-popover/95 py-1.5 pl-4 pr-1.5 shadow-lg backdrop-blur">
       <Sparkles aria-hidden="true" className="size-4 text-project-mint" />
       <input aria-label="描述你想做的游戏" placeholder="描述你想做的游戏" value={idea} onChange={event => setIdea(event.target.value)} className="h-9 min-w-0 bg-transparent text-sm outline-hidden placeholder:text-muted-foreground" />
       <Button type="submit" size="icon" aria-label="用这段描述开始创作" disabled={!idea.trim()} className="size-9 rounded-full bg-project-mint text-background hover:bg-project-mint/90"><ArrowUp className="size-4" /></Button>
-    </form>
+    </form>}
 
     <Dialog open={!!prop} onOpenChange={open => !open && setProp(null)}>
       <DialogContent className="max-w-md">

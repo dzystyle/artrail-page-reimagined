@@ -98,6 +98,34 @@ describe("game discovery", () => {
     fireEvent.click(screen.getByRole("button", { name: `做同款：${steam[0]?.title}` }));
     expect(remix).toHaveBeenCalledExactlyOnceWith(steam[0]?.prompt);
   });
+  it("opens an article, plays a related game and returns through remix or back", () => {
+    const remix = vi.fn();
+    const play = vi.fn();
+    render(<GameDiscovery games={games} onSelect={vi.fn()} onRemix={remix} onPlay={play} />);
+    openTab("资讯");
+    const post = newsPosts[0]!;
+    fireEvent.click(screen.getByRole("button", { name: `阅读资讯：${post.title}` }));
+    expect(screen.getByRole("heading", { name: post.title })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "把这篇灵感变成游戏时，可以保留这三点" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "点赞" }));
+    expect(screen.getByRole("button", { name: "取消点赞" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getAllByRole("button", { name: /^立即玩 / })[0]!);
+    expect(play).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: `做同款：${post.title}` }));
+    expect(remix).toHaveBeenCalledExactlyOnceWith(post.prompt);
+    fireEvent.click(screen.getByRole("button", { name: "返回资讯列表" }));
+    expect(screen.getByRole("button", { name: `阅读资讯：${post.title}` })).toBeInTheDocument();
+  });
+  it("moves between related articles without losing the reading context", () => {
+    render(<GameDiscovery games={games} onSelect={vi.fn()} />);
+    openTab("资讯");
+    fireEvent.click(screen.getByRole("button", { name: `阅读资讯：${newsPosts[0]!.title}` }));
+    const related = screen.getAllByRole("button", { name: /^阅读相关资讯：/ })[0]!;
+    fireEvent.click(related);
+    expect(screen.getByRole("button", { name: "返回资讯列表" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: newsPosts[0]!.title })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "相关游戏，立即玩" })).toBeInTheDocument();
+  });
   it("counts free props by category", () => {
     render(<GameDiscovery games={games} onSelect={vi.fn()} />);
     openTab("免费资产");
