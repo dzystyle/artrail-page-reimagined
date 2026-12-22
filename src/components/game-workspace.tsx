@@ -25,6 +25,7 @@ import { addCanvasReference, addCanvasReferences, type CanvasReference } from "@
 import { mergeHandoffReferences } from "@/lib/game-agent-handoff";
 import { GameScenePreview } from "@/components/game-scene-preview";
 import { GamePrdDialog } from "@/components/game-prd-dialog";
+import { GamePublishDialog } from "@/components/game-publish-dialog";
 import { toast } from "sonner";
 
 const tabs = [{ id: "game", label: "Game", icon: Gamepad2 }, { id: "design", label: "Design", icon: FileText }, { id: "canvas", label: "Canvas", icon: Layers }, { id: "assets", label: "Assets", icon: Image }, { id: "code", label: "Code", icon: Code2 }, { id: "multiplayer", label: "多人游戏", icon: Swords }] as const;
@@ -155,7 +156,7 @@ export function GameWorkspace({ id, tab, onTab }: { id?: string | undefined; tab
           <div className={chatOpen ? "flex shrink-0 items-center gap-2 lg:hidden" : "flex min-w-0 shrink-0 items-center gap-2"}>{!chatOpen && <Button asChild size="icon" variant="ghost" className="size-8"><Link to="/build" search={{ mode: "build" }} aria-label="返回构建"><ArrowLeft /></Link></Button>}<Button variant="ghost" size="icon" className="size-8 shrink-0" aria-label="展开会话" title="展开会话" onClick={() => setChatOpen(true)}><PanelLeftOpen /></Button>{!chatOpen && <span className="hidden max-w-[180px] truncate text-sm font-medium xl:block">{game.title}</span>}</div>
           <nav aria-label="游戏工作区视图" className="flex min-w-0 flex-1 items-center overflow-x-auto [scrollbar-width:none]">{tabs.map(t => <Button key={t.id} variant={tab === t.id ? "secondary" : "ghost"} size="sm" className="h-7 shrink-0 gap-1.5 px-2 text-xs" aria-current={tab === t.id ? "page" : undefined} onClick={() => onTab(t.id)}><t.icon className="size-3.5" />{t.label}</Button>)}</nav>
           <span className="hidden shrink-0 2xl:inline">{status}</span>
-          <div className="flex shrink-0 items-center gap-1.5"><Button variant={tab === "settings" ? "secondary" : "outline"} size="icon" className="size-8 shrink-0" aria-label="游戏设置" title="设置" onClick={() => onTab("settings")}><Settings className="size-4" /></Button><Button size="sm" variant="secondary" disabled={!game.code} onClick={() => onTab("game")}><Play />试玩</Button><GamePrdDialog /></div>
+          <div className="flex shrink-0 items-center gap-1.5"><Button variant={tab === "settings" ? "secondary" : "outline"} size="icon" className="size-8 shrink-0" aria-label="游戏设置" title="设置" onClick={() => onTab("settings")}><Settings className="size-4" /></Button><Button size="sm" variant="secondary" disabled={!game.code} onClick={() => onTab("game")}><Play />试玩</Button><GamePublishDialog gameId={game.id} title={game.title} hasCode={!!game.code} /><GamePrdDialog /></div>
         </header>
         {tab === "game" && (game.code ? <GameScenePreview key={game.updated_at} title={game.title} code={game.code} /> : pending(statusLabel[game.status] ?? ""))}
         {tab === "canvas" && <GameAssetCanvas key={`${id}-canvas`} gameId={id} assets={assets} selectionRequest={assetSelectionRequest} onReferenceAll={addAllArtReferences} onReference={reference => addReference(reference.id === "design" && shownDesign ? { ...reference, name: shownDesign.title, content: designMd } : reference)} editingDesign={designEditOpen}>
