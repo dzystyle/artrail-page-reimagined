@@ -108,7 +108,7 @@ export function publishRelease(store: PublishStore, input: PublishInput, id: str
   const memberIds = input.scope === "members" ? [...new Set(input.memberIds)].filter(item => item !== store.actorId && !!memberOf(team, item)) : [];
   if (input.scope === "members" && memberIds.length === 0) return { error: "请至少选择一位可查看的成员" };
   const version = store.releases.filter(release => release.gameId === input.gameId).length + 1;
-  const release: Release = { id, gameId: input.gameId, title: input.title, version, teamId: team.id, authorId: store.actorId, scope: input.scope, memberIds, note, status: "shared", createdAt: now };
+  const release: Release = { id, gameId: input.gameId, title: input.title, version, teamId: team.id, authorId: store.actorId, scope: input.scope, memberIds, note, status: input.scope === "team" ? "reviewing" : "shared", createdAt: now };
   return { store: { ...store, releases: [release, ...store.releases] } };
 }
 
