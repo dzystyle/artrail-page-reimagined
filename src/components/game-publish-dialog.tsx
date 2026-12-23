@@ -55,7 +55,7 @@ export function GamePublishDialog({ gameId, title, hasCode }: { gameId: string; 
     <DialogTrigger asChild><Button size="sm" className="gap-1.5 px-2.5 text-xs" aria-label="发布游戏"><Send className="size-3.5" /><span className="hidden sm:inline">发布</span></Button></DialogTrigger>
     <DialogContent className="flex h-[88dvh] w-[calc(100%-24px)] max-w-[880px] flex-col gap-0 overflow-hidden p-0">
       <DialogHeader className="shrink-0 border-b border-border px-5 py-4 pr-12 text-left">
-        <DialogTitle className="flex min-w-0 items-center gap-2 text-base"><Send className="size-4 shrink-0 text-primary" /><span className="truncate">发布《{title}》</span></DialogTitle>
+        <DialogTitle className="flex min-w-0 items-center gap-2 text-base"><Send className="size-4 shrink-0 text-primary" /><span className="truncate">发布{title.startsWith("《") ? title : `《${title}》`}</span></DialogTitle>
         <DialogDescription className="text-xs">发布给团队或指定成员查看 → 组长审核 → 准备提交微信小程序</DialogDescription>
       </DialogHeader>
       {!store ? <p className="p-6 text-sm text-muted-foreground">正在读取团队…</p> : <>
