@@ -51,17 +51,11 @@ describe("game publishing rules", () => {
     expect([canViewRelease(store, release, "lin"), canViewRelease(store, release, "zhou"), canViewRelease(store, release, ME)]).toEqual([true, false, false]);
   });
 
-  it("sends a member's team release straight to leader review without another submission", () => {
-    const published = ok(publishRelease(as(base(), "lin"), input, "r1", now));
-    expect(published.releases[0]).toMatchObject({ status: "reviewing", authorId: "lin", scope: "team" });
-    expect(err(submitForReview(published, "r1"))).toBe("当前状态不能提交审核");
-    expect(ok(reviewRelease(as(published, ME), "r1", "approve")).releases[0]).toMatchObject({ status: "approved", reviewerId: ME });
-  });
-
-  it("lets only leaders decide and requires a reason before resubmitting a rejection", () => {
+  it("runs review as author submits, leader decides, and a rejection needs a reason", () => {
     const published = ok(publishRelease(as(base(), "lin"), input, "r1", now));
     expect(err(submitForReview(as(published, "zhou"), "r1"))).toBe("只有发布者可以提交审核");
-    const reviewing = published;
+    expect(err(reviewRelease(as(published, ME), "r1", "approve"))).toBe("这条发布没有在等待审核");
+    const reviewing = ok(submitForReview(published, "r1"));
     expect(err(reviewRelease(as(reviewing, "zhou"), "r1", "approve"))).toBe("只有组长可以审核");
     expect(err(reviewRelease(as(reviewing, ME), "r1", "reject", "  "))).toBe("请填写退回原因");
     const rejected = ok(reviewRelease(as(reviewing, ME), "r1", "reject", "缺少结算页"));
@@ -72,7 +66,7 @@ describe("game publishing rules", () => {
   });
 
   it("opens the mini program step only after approval and validates the submission details", () => {
-    const reviewing = ok(publishRelease(as(base(), "lin"), input, "r1", now));
+    const reviewing = ok(submitForReview(ok(publishRelease(as(base(), "lin"), input, "r1", now)), "r1"));
     const details = { appId: "wx1234567890abcdef", version: "1.0.0", category: "休闲游戏" };
     expect(err(saveMiniProgramDraft(reviewing, "r1", details, now))).toBe("组长审核通过后才能准备小程序提交");
     const approved = as(ok(reviewRelease(as(reviewing, ME), "r1", "approve")), "lin");

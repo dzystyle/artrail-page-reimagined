@@ -96,7 +96,7 @@ function PublishForm({ store, apply, gameId, title, hasCode, onDone, onTeams }: 
   const chosen = picked.filter(id => others.some(member => member.id === id));
   const submit = () => {
     if (!team) return;
-    if (apply(publishRelease(store, { gameId, title, hasCode, teamId: team.id, scope, memberIds: chosen, note }, crypto.randomUUID(), new Date().toISOString()), scope === "team" ? `已发布到「${team.name}」，已自动提交组长审核` : `已发布给 ${chosen.length} 位成员`)) { setNote(""); setPicked([]); onDone(); }
+    if (apply(publishRelease(store, { gameId, title, hasCode, teamId: team.id, scope, memberIds: chosen, note }, crypto.randomUUID(), new Date().toISOString()), scope === "team" ? `已发布到「${team.name}」` : `已发布给 ${chosen.length} 位成员`)) { setNote(""); setPicked([]); onDone(); }
   };
   return <form className="mx-auto max-w-[560px] space-y-5" onSubmit={event => { event.preventDefault(); submit(); }}>
     <ol aria-label="发布流程" className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
@@ -120,7 +120,6 @@ function PublishForm({ store, apply, gameId, title, hasCode, onDone, onTeams }: 
     </fieldset>}
     <div className="space-y-2"><Label htmlFor="publish-note">发布说明<span className="ml-2 text-xs font-normal text-muted-foreground">选填 · {note.length}/{NOTE_MAX}</span></Label>
       <Textarea id="publish-note" value={note} maxLength={NOTE_MAX} onChange={event => setNote(event.target.value)} placeholder="这一版改了什么、希望大家重点体验什么" className="min-h-20 resize-none" /></div>
-    {scope === "team" && <p className="text-xs leading-5 text-muted-foreground">发布到团队后将自动进入组长审核，无需再次提交。团队成员仍可查看和试玩。</p>}
     <Button type="submit" className="w-full" disabled={!hasCode || !team}><Send />{scope === "team" ? "发布到团队" : "发布给指定成员"}</Button>
   </form>;
 }
@@ -148,7 +147,7 @@ function ReleaseCard({ store, release, apply, current, onNavigate }: { store: Pu
       {mine && release.status !== "approved" && release.status !== "withdrawn" && <Button size="sm" variant="ghost" onClick={() => apply(withdrawRelease(store, release.id), "已撤回，团队成员不再可见")}><Undo2 />撤回</Button>}
       {leader && release.status === "reviewing" && !rejecting && <><Button size="sm" onClick={() => apply(reviewRelease(store, release.id, "approve"), "审核已通过")}><Check />通过</Button><Button size="sm" variant="outline" onClick={() => setRejecting(true)}><X />退回</Button></>}
       {!leader && !mine && release.status === "reviewing" && <span className="text-xs text-muted-foreground">等待组长审核</span>}
-      {mine && !leader && release.status === "reviewing" && <span className="text-xs text-muted-foreground">等待组长审核 · 演示中可切换到组长身份体验审核</span>}
+      {mine && !leader && release.status === "reviewing" && <span className="text-xs text-muted-foreground">切换到组长身份可体验审核</span>}
     </div>
     {leader && release.status === "reviewing" && rejecting && <form className="mt-3 space-y-2" onSubmit={event => { event.preventDefault(); if (apply(reviewRelease(store, release.id, "reject", reason), "已退回给发布者")) { setRejecting(false); setReason(""); } }}>
       <Label htmlFor={`reason-${release.id}`} className="text-xs">退回原因</Label>
