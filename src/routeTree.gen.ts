@@ -16,6 +16,7 @@ import { Route as CreateRouteImport } from './routes/create'
 import { Route as GameRouteImport } from './routes/game'
 import { Route as ImageTemplateRouteImport } from './routes/image-template'
 import { Route as MediaWorkspaceRouteImport } from './routes/media-workspace'
+import { Route as MiniGamesRouteImport } from './routes/mini-games'
 import { Route as PluginsRouteImport } from './routes/plugins'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ToolboxRouteImport } from './routes/toolbox'
@@ -59,6 +60,11 @@ const ImageTemplateRoute = ImageTemplateRouteImport.update({
 const MediaWorkspaceRoute = MediaWorkspaceRouteImport.update({
   id: '/media-workspace',
   path: '/media-workspace',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MiniGamesRoute = MiniGamesRouteImport.update({
+  id: '/mini-games',
+  path: '/mini-games',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PluginsRoute = PluginsRouteImport.update({
@@ -116,6 +122,7 @@ export interface FileRoutesByFullPath {
   '/game': typeof GameRoute
   '/image-template': typeof ImageTemplateRoute
   '/media-workspace': typeof MediaWorkspaceRoute
+  '/mini-games': typeof MiniGamesRoute
   '/plugins': typeof PluginsRoute
   '/settings': typeof SettingsRoute
   '/toolbox': typeof ToolboxRoute
@@ -134,6 +141,7 @@ export interface FileRoutesByTo {
   '/game': typeof GameRoute
   '/image-template': typeof ImageTemplateRoute
   '/media-workspace': typeof MediaWorkspaceRoute
+  '/mini-games': typeof MiniGamesRoute
   '/plugins': typeof PluginsRoute
   '/settings': typeof SettingsRoute
   '/toolbox': typeof ToolboxRoute
@@ -153,6 +161,7 @@ export interface FileRoutesById {
   '/game': typeof GameRoute
   '/image-template': typeof ImageTemplateRoute
   '/media-workspace': typeof MediaWorkspaceRoute
+  '/mini-games': typeof MiniGamesRoute
   '/plugins': typeof PluginsRoute
   '/settings': typeof SettingsRoute
   '/toolbox': typeof ToolboxRoute
@@ -173,6 +182,7 @@ export interface FileRouteTypes {
     | '/game'
     | '/image-template'
     | '/media-workspace'
+    | '/mini-games'
     | '/plugins'
     | '/settings'
     | '/toolbox'
@@ -191,6 +201,7 @@ export interface FileRouteTypes {
     | '/game'
     | '/image-template'
     | '/media-workspace'
+    | '/mini-games'
     | '/plugins'
     | '/settings'
     | '/toolbox'
@@ -209,6 +220,7 @@ export interface FileRouteTypes {
     | '/game'
     | '/image-template'
     | '/media-workspace'
+    | '/mini-games'
     | '/plugins'
     | '/settings'
     | '/toolbox'
@@ -228,6 +240,7 @@ export interface RootRouteChildren {
   GameRoute: typeof GameRoute
   ImageTemplateRoute: typeof ImageTemplateRoute
   MediaWorkspaceRoute: typeof MediaWorkspaceRoute
+  MiniGamesRoute: typeof MiniGamesRoute
   PluginsRoute: typeof PluginsRoute
   SettingsRoute: typeof SettingsRoute
   ToolboxRoute: typeof ToolboxRoute
@@ -288,6 +301,13 @@ declare module '@tanstack/react-router' {
       path: '/media-workspace'
       fullPath: '/media-workspace'
       preLoaderRoute: typeof MediaWorkspaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mini-games': {
+      id: '/mini-games'
+      path: '/mini-games'
+      fullPath: '/mini-games'
+      preLoaderRoute: typeof MiniGamesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/plugins': {
@@ -364,6 +384,7 @@ const rootRouteChildren: RootRouteChildren = {
   GameRoute: GameRoute,
   ImageTemplateRoute: ImageTemplateRoute,
   MediaWorkspaceRoute: MediaWorkspaceRoute,
+  MiniGamesRoute: MiniGamesRoute,
   PluginsRoute: PluginsRoute,
   SettingsRoute: SettingsRoute,
   ToolboxRoute: ToolboxRoute,

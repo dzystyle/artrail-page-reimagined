@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { get, set } from "idb-keyval";
-import { Check, ChevronRight, Crown, Plus, Send, ShieldCheck, Trash2, Undo2, UserRound, Users, X } from "lucide-react";
+import { Check, ChevronRight, Crown, Plus, Send, ShieldCheck, Store, Trash2, Undo2, UserRound, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -12,13 +11,14 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { usePublishStore, type ApplyPublish } from "@/hooks/use-publish-store";
 import {
-  ME, MEMBER_NAME_MAX, NOTE_MAX, PUBLISH_STORE_KEY, TEAM_NAME_MAX, addMember, createTeam, initialPublishStore, isLeader, loadPublishStore, publishActors, publishRelease,
-  releaseStatusLabel, removeMember, reviewRelease, saveMiniProgramDraft, setMemberRole, submitForReview, visibleReleases, withdrawRelease,
-  type PublishResult, type PublishStore, type Release, type ReleaseScope, type ReleaseStatus, type Team,
+  ME, MEMBER_NAME_MAX, NOTE_MAX, TEAM_NAME_MAX, addMember, applyListing, createTeam, isLeader, publishActors, publishRelease,
+  releaseStatusLabel, removeMember, reviewRelease, setMemberRole, submitForReview, visibleReleases, withdrawRelease,
+  type PublishStore, type Release, type ReleaseScope, type ReleaseStatus, type Team,
 } from "@/lib/game-publish";
 
-type Apply = (result: PublishResult, done?: string) => boolean;
+type Apply = ApplyPublish;
 const statusTone: Record<ReleaseStatus, string> = {
   shared: "border-border bg-secondary text-secondary-foreground",
   reviewing: "border-build/30 bg-build/10 text-build",
@@ -31,22 +31,7 @@ const time = (iso: string) => new Date(iso).toLocaleString("zh-CN", { month: "nu
 export function GamePublishDialog({ gameId, title, hasCode }: { gameId: string; title: string; hasCode: boolean }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("publish");
-  const [store, setStore] = useState<PublishStore | null>(null);
-
-  useEffect(() => {
-    if (!open || store) return;
-    let live = true;
-    get(PUBLISH_STORE_KEY).then(saved => { if (live) setStore(loadPublishStore(saved)); }).catch(() => { if (live) setStore(initialPublishStore()); });
-    return () => { live = false; };
-  }, [open, store]);
-
-  const apply: Apply = (result, done) => {
-    if ("error" in result) { toast.error(result.error); return false; }
-    setStore(result.store);
-    void set(PUBLISH_STORE_KEY, result.store).catch(() => toast.error("保存到本机失败，刷新后可能丢失"));
-    if (done) toast.success(done);
-    return true;
-  };
+  const { store, apply } = usePublishStore();
   const actors = useMemo(() => (store ? publishActors(store) : []), [store]);
   const releases = useMemo(() => (store ? visibleReleases(store) : []), [store]);
   const pending = store ? releases.filter(release => release.status === "reviewing" && isLeader(store.teams.find(team => team.id === release.teamId), store.actorId)).length : 0;
@@ -56,7 +41,7 @@ export function GamePublishDialog({ gameId, title, hasCode }: { gameId: string; 
     <DialogContent className="flex h-[88dvh] w-[calc(100%-24px)] max-w-[880px] flex-col gap-0 overflow-hidden p-0">
       <DialogHeader className="shrink-0 border-b border-border px-5 py-4 pr-12 text-left">
         <DialogTitle className="flex min-w-0 items-center gap-2 text-base"><Send className="size-4 shrink-0 text-primary" /><span className="truncate">发布{title.startsWith("《") ? title : `《${title}》`}</span></DialogTitle>
-        <DialogDescription className="text-xs">发布给团队或指定成员查看 → 组长审核 → 准备提交微信小程序</DialogDescription>
+        <DialogDescription className="text-xs">发给指定成员无需审核 · 发到团队需组长审核通过后团队可见，组长可再申请上架微信小程序</DialogDescription>
       </DialogHeader>
       {!store ? <p className="p-6 text-sm text-muted-foreground">正在读取团队…</p> : <>
         <div className="flex shrink-0 flex-col gap-2 border-b border-border bg-muted/30 px-5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
@@ -96,11 +81,11 @@ function PublishForm({ store, apply, gameId, title, hasCode, onDone, onTeams }: 
   const chosen = picked.filter(id => others.some(member => member.id === id));
   const submit = () => {
     if (!team) return;
-    if (apply(publishRelease(store, { gameId, title, hasCode, teamId: team.id, scope, memberIds: chosen, note }, crypto.randomUUID(), new Date().toISOString()), scope === "team" ? `已发布到「${team.name}」` : `已发布给 ${chosen.length} 位成员`)) { setNote(""); setPicked([]); onDone(); }
+    if (apply(publishRelease(store, { gameId, title, hasCode, teamId: team.id, scope, memberIds: chosen, note }, crypto.randomUUID(), new Date().toISOString()), scope === "team" ? "已提交组长审核，通过后团队可见" : `已发布给 ${chosen.length} 位成员，无需审核`)) { setNote(""); setPicked([]); onDone(); }
   };
   return <form className="mx-auto max-w-[560px] space-y-5" onSubmit={event => { event.preventDefault(); submit(); }}>
     <ol aria-label="发布流程" className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-      {["发布到团队", "组长审核", "提交微信小程序"].map((step, index) => <li key={step} className="flex items-center gap-1.5">{index > 0 && <ChevronRight className="size-3.5" />}<span className={`rounded-full border px-2.5 py-1 ${index === 0 ? "border-primary/30 bg-primary/10 text-primary" : "border-border"}`}>{index + 1}. {step}</span></li>)}
+      {(scope === "team" ? ["发布到团队", "组长审核", "团队可见", "组长可申请上架小程序"] : ["发布给指定成员", "对方立即可见 · 无需审核"]).map((step, index) => <li key={step} className="flex items-center gap-1.5">{index > 0 && <ChevronRight className="size-3.5" />}<span className={`rounded-full border px-2.5 py-1 ${index === 0 ? "border-primary/30 bg-primary/10 text-primary" : "border-border"}`}>{index + 1}. {step}</span></li>)}
     </ol>
     {!hasCode && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">游戏还没有可试玩的版本，生成完成后才能发布。</p>}
     <div className="space-y-2"><Label htmlFor="publish-team">发布到</Label>
@@ -110,7 +95,7 @@ function PublishForm({ store, apply, gameId, title, hasCode, onDone, onTeams }: 
       </Select></div>
     <div className="space-y-2"><Label>谁可以看</Label>
       <RadioGroup value={scope} onValueChange={value => setScope(value === "members" ? "members" : "team")} className="grid gap-2 sm:grid-cols-2">
-        {([["team", Users, "整个团队", "团队里的所有成员都能查看和试玩"], ["members", UserRound, "指定成员", "只有选中的人、组长和你能看到"]] as const).map(([value, Icon, name, hint]) => <Label key={value} htmlFor={`scope-${value}`} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal ${scope === value ? "border-primary bg-primary/5" : "border-border"}`}>
+        {([["team", Users, "整个团队", "组长审核通过后，团队所有成员都能查看和试玩"], ["members", UserRound, "指定成员", "无需审核，只有选中的人和你能马上看到"]] as const).map(([value, Icon, name, hint]) => <Label key={value} htmlFor={`scope-${value}`} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal ${scope === value ? "border-primary bg-primary/5" : "border-border"}`}>
           <RadioGroupItem id={`scope-${value}`} value={value} className="mt-0.5" /><span className="min-w-0"><span className="flex items-center gap-1.5 text-sm font-medium"><Icon className="size-4" />{name}</span><span className="mt-1 block text-xs leading-5 text-muted-foreground">{hint}</span></span></Label>)}
       </RadioGroup></div>
     {scope === "members" && <fieldset className="space-y-2"><legend className="text-sm font-medium">选择成员{chosen.length > 0 && <span className="ml-2 text-xs font-normal text-muted-foreground">已选 {chosen.length} 人</span>}</legend>
@@ -120,7 +105,7 @@ function PublishForm({ store, apply, gameId, title, hasCode, onDone, onTeams }: 
     </fieldset>}
     <div className="space-y-2"><Label htmlFor="publish-note">发布说明<span className="ml-2 text-xs font-normal text-muted-foreground">选填 · {note.length}/{NOTE_MAX}</span></Label>
       <Textarea id="publish-note" value={note} maxLength={NOTE_MAX} onChange={event => setNote(event.target.value)} placeholder="这一版改了什么、希望大家重点体验什么" className="min-h-20 resize-none" /></div>
-    <Button type="submit" className="w-full" disabled={!hasCode || !team}><Send />{scope === "team" ? "发布到团队" : "发布给指定成员"}</Button>
+    <Button type="submit" className="w-full" disabled={!hasCode || !team}><Send />{scope === "team" ? "发布到团队并提交组长审核" : "发布给指定成员"}</Button>
   </form>;
 }
 
@@ -130,8 +115,10 @@ function ReleaseCard({ store, release, apply, current, onNavigate }: { store: Pu
   const mine = release.authorId === store.actorId, leader = isLeader(team, store.actorId);
   const [reason, setReason] = useState("");
   const [rejecting, setRejecting] = useState(false);
-  const [mini, setMini] = useState({ appId: release.miniProgram?.appId ?? "", version: release.miniProgram?.version ?? "", category: release.miniProgram?.category ?? "" });
-  const stage = release.status === "approved" ? 2 : release.status === "reviewing" || release.status === "rejected" ? 1 : 0;
+  const listing = release.listing;
+  const [mini, setMini] = useState({ appId: listing?.appId ?? "", version: listing?.version ?? "", category: listing?.category ?? "" });
+  const approved = release.status === "approved";
+  const steps: [string, "done" | "now" | "todo"][] = [["组长审核", approved ? "done" : "now"], ["团队可见", approved ? "done" : "todo"], ["上架微信小程序", listing?.status === "approved" ? "done" : listing?.status === "pending" ? "now" : "todo"]];
   return <li aria-label={`${release.title} v${release.version}`} className="rounded-xl border border-border bg-card p-4">
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
       <div className="min-w-0"><p className="truncate text-sm font-semibold">{release.title}<span className="ml-2 text-xs font-normal text-muted-foreground">v{release.version}</span></p>
@@ -140,31 +127,35 @@ function ReleaseCard({ store, release, apply, current, onNavigate }: { store: Pu
     </div>
     {release.note && <p className="mt-3 rounded-lg bg-muted/50 px-3 py-2 text-xs leading-5">{release.note}</p>}
     {release.status === "rejected" && release.reason && <p className="mt-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs leading-5"><span className="font-medium text-destructive">退回原因（{name(release.reviewerId ?? "")}）：</span>{release.reason}</p>}
-    {release.status !== "withdrawn" && <ol className="mt-3 grid grid-cols-3 gap-1.5 text-[11px]">{["团队可见", "组长审核", "微信小程序"].map((step, index) => <li key={step} className={`flex items-center justify-center gap-1 rounded-md border px-1 py-1 ${index < stage || (index === stage && index === 0) || (index === 1 && release.status === "approved") ? "border-primary/30 bg-primary/10 text-primary" : index === stage ? "border-build/30 bg-build/10 text-build" : "border-border text-muted-foreground"}`}>{index < stage && <Check className="size-3" />}{step}</li>)}</ol>}
+    {release.scope === "team" && release.status !== "withdrawn" && <ol aria-label="发布进度" className="mt-3 grid grid-cols-3 gap-1.5 text-[11px]">{steps.map(([step, state]) => <li key={step} className={`flex items-center justify-center gap-1 rounded-md border px-1 py-1 ${state === "done" ? "border-primary/30 bg-primary/10 text-primary" : state === "now" ? "border-build/30 bg-build/10 text-build" : "border-border text-muted-foreground"}`}>{state === "done" && <Check className="size-3" />}{step}</li>)}</ol>}
+    {release.scope === "members" && release.status === "shared" && <p className="mt-3 text-xs text-muted-foreground">发给指定成员无需审核，对方已经可以查看和试玩。</p>}
     <div className="mt-3 flex flex-wrap items-center gap-2">
       {!current && <Button asChild size="sm" variant="outline"><Link to="/game" search={{ id: release.gameId, tab: "game", prompt: "", project: "ArTrail" }} onClick={onNavigate}>打开试玩</Link></Button>}
-      {mine && (release.status === "shared" || release.status === "rejected") && <Button size="sm" onClick={() => apply(submitForReview(store, release.id), "已提交组长审核")}><ShieldCheck />{release.status === "rejected" ? "修改后重新提交审核" : "提交组长审核"}</Button>}
-      {mine && release.status !== "approved" && release.status !== "withdrawn" && <Button size="sm" variant="ghost" onClick={() => apply(withdrawRelease(store, release.id), "已撤回，团队成员不再可见")}><Undo2 />撤回</Button>}
+      {mine && release.status === "rejected" && <Button size="sm" onClick={() => apply(submitForReview(store, release.id), "已重新提交组长审核")}><ShieldCheck />修改后重新提交审核</Button>}
+      {mine && release.status !== "approved" && release.status !== "withdrawn" && <Button size="sm" variant="ghost" onClick={() => apply(withdrawRelease(store, release.id), "已撤回，其他人不再可见")}><Undo2 />撤回</Button>}
       {leader && release.status === "reviewing" && !rejecting && <><Button size="sm" onClick={() => apply(reviewRelease(store, release.id, "approve"), "审核已通过")}><Check />通过</Button><Button size="sm" variant="outline" onClick={() => setRejecting(true)}><X />退回</Button></>}
-      {!leader && !mine && release.status === "reviewing" && <span className="text-xs text-muted-foreground">等待组长审核</span>}
-      {mine && !leader && release.status === "reviewing" && <span className="text-xs text-muted-foreground">切换到组长身份可体验审核</span>}
+            {mine && !leader && release.status === "reviewing" && <span className="text-xs text-muted-foreground">组长通过后团队才可见 · 切换到组长身份可体验审核</span>}
     </div>
     {leader && release.status === "reviewing" && rejecting && <form className="mt-3 space-y-2" onSubmit={event => { event.preventDefault(); if (apply(reviewRelease(store, release.id, "reject", reason), "已退回给发布者")) { setRejecting(false); setReason(""); } }}>
       <Label htmlFor={`reason-${release.id}`} className="text-xs">退回原因</Label>
       <Textarea id={`reason-${release.id}`} value={reason} maxLength={NOTE_MAX} onChange={event => setReason(event.target.value)} placeholder="告诉发布者需要修改什么" className="min-h-16 resize-none text-sm" />
       <div className="flex gap-2"><Button type="submit" size="sm" variant="destructive">确认退回</Button><Button type="button" size="sm" variant="ghost" onClick={() => setRejecting(false)}>取消</Button></div>
     </form>}
-    {release.status === "approved" && <form className="mt-3 space-y-3 rounded-lg border border-border bg-muted/30 p-3" onSubmit={event => { event.preventDefault(); apply(saveMiniProgramDraft(store, release.id, mini, new Date().toISOString()), "提交资料已保存，尚未提交到微信"); }}>
-      <p className="text-xs font-medium">微信小程序提交资料</p>
-      <p className="text-xs leading-5 text-muted-foreground">微信小程序服务尚未接入：这里只保存提交资料，不会真的提交到微信审核。</p>
-      {mine || leader ? <><div className="grid gap-2 sm:grid-cols-3">
-        <div className="space-y-1"><Label htmlFor={`appid-${release.id}`} className="text-xs">AppID</Label><Input id={`appid-${release.id}`} value={mini.appId} onChange={event => setMini({ ...mini, appId: event.target.value })} placeholder="wx 开头 18 位" className="h-8 text-xs" /></div>
-        <div className="space-y-1"><Label htmlFor={`ver-${release.id}`} className="text-xs">版本号</Label><Input id={`ver-${release.id}`} value={mini.version} onChange={event => setMini({ ...mini, version: event.target.value })} placeholder="1.0.0" className="h-8 text-xs" /></div>
-        <div className="space-y-1"><Label htmlFor={`cat-${release.id}`} className="text-xs">服务类目</Label><Input id={`cat-${release.id}`} value={mini.category} onChange={event => setMini({ ...mini, category: event.target.value })} placeholder="如：休闲游戏" className="h-8 text-xs" /></div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2"><Button type="submit" size="sm" variant="outline">保存提交资料</Button>{release.miniProgram && <span className="text-xs text-muted-foreground">资料已保存 · 待接入微信后提交（{time(release.miniProgram.savedAt)}）</span>}</div></>
-        : <p className="text-xs text-muted-foreground">{release.miniProgram ? "发布者已保存提交资料，待接入微信后提交。" : "等待发布者或组长填写提交资料。"}</p>}
-    </form>}
+    {approved && release.scope === "team" && <section aria-label="微信小程序上架" className="mt-3 space-y-3 rounded-lg border border-border bg-muted/30 p-3">
+      <p className="flex items-center gap-1.5 text-xs font-medium"><Store className="size-3.5" />上架微信小程序</p>
+      {listing?.status === "pending" && <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>{name(listing.applicantId)} 已申请上架（{listing.appId} · {listing.version} · {listing.category}），等待上架审核。</span><Button asChild size="sm" variant="outline"><Link to="/mini-games" onClick={onNavigate}>查看小游戏上架</Link></Button></div>}
+      {listing?.status === "approved" && <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>上架审核已通过。微信小程序服务尚未接入，游戏不会真的出现在微信里。</span><Button asChild size="sm" variant="outline"><Link to="/mini-games" onClick={onNavigate}>查看小游戏上架</Link></Button></div>}
+      {listing?.status === "rejected" && <p className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs leading-5"><span className="font-medium text-destructive">上架申请被拒绝：</span>{listing.reason}</p>}
+      {(!listing || listing.status === "rejected") && (leader ? <form className="space-y-3" onSubmit={event => { event.preventDefault(); apply(applyListing(store, release.id, mini, new Date().toISOString()), "已申请上架，可在左侧「小游戏上架」查看审核"); }}>
+        <p className="text-xs leading-5 text-muted-foreground">填写小程序信息后提交上架申请，申请会出现在左侧菜单「小游戏上架」里等待审核。</p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <div className="space-y-1"><Label htmlFor={`appid-${release.id}`} className="text-xs">AppID</Label><Input id={`appid-${release.id}`} value={mini.appId} onChange={event => setMini({ ...mini, appId: event.target.value })} placeholder="wx 开头 18 位" className="h-8 text-xs" /></div>
+          <div className="space-y-1"><Label htmlFor={`ver-${release.id}`} className="text-xs">版本号</Label><Input id={`ver-${release.id}`} value={mini.version} onChange={event => setMini({ ...mini, version: event.target.value })} placeholder="1.0.0" className="h-8 text-xs" /></div>
+          <div className="space-y-1"><Label htmlFor={`cat-${release.id}`} className="text-xs">服务类目</Label><Input id={`cat-${release.id}`} value={mini.category} onChange={event => setMini({ ...mini, category: event.target.value })} placeholder="如：休闲游戏" className="h-8 text-xs" /></div>
+        </div>
+        <Button type="submit" size="sm"><Store />{listing ? "重新申请上架" : "申请上架微信小程序"}</Button>
+      </form> : <p className="text-xs text-muted-foreground">团队已可见。只有组长可以申请把这款游戏上架微信小程序。</p>)}
+    </section>}
   </li>;
 }
 

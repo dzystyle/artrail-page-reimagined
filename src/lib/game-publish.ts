@@ -4,11 +4,13 @@ export type TeamMember = { id: string; name: string; role: TeamRole };
 export type Team = { id: string; name: string; members: TeamMember[] };
 export type ReleaseScope = "team" | "members";
 export type ReleaseStatus = "shared" | "reviewing" | "approved" | "rejected" | "withdrawn";
-export type MiniProgramDraft = { appId: string; version: string; category: string; savedAt: string };
+export type ListingStatus = "pending" | "approved" | "rejected";
+/** A leader's request to put an approved team release on the WeChat mini program shelf. */
+export type Listing = { appId: string; version: string; category: string; status: ListingStatus; applicantId: string; appliedAt: string; reviewedAt?: string; reason?: string };
 export type Release = {
   id: string; gameId: string; title: string; version: number; teamId: string; authorId: string;
   scope: ReleaseScope; memberIds: string[]; note: string; status: ReleaseStatus; createdAt: string;
-  reviewerId?: string; reason?: string; miniProgram?: MiniProgramDraft;
+  reviewerId?: string; reason?: string; listing?: Listing;
 };
 export type PublishStore = { teams: Team[]; releases: Release[]; actorId: string };
 export type PublishResult = { store: PublishStore } | { error: string };
@@ -21,7 +23,8 @@ export const TEAM_LIMIT = 10;
 export const MEMBER_LIMIT = 50;
 export const NOTE_MAX = 200;
 
-export const releaseStatusLabel: Record<ReleaseStatus, string> = { shared: "团队内可见", reviewing: "待组长审核", approved: "审核通过", rejected: "已退回", withdrawn: "已撤回" };
+export const listingStatusLabel: Record<ListingStatus, string> = { pending: "待上架审核", approved: "上架审核通过", rejected: "上架被拒绝" };
+export const releaseStatusLabel: Record<ReleaseStatus, string> = { shared: "指定成员可见", reviewing: "待组长审核", approved: "团队内可见", rejected: "已退回", withdrawn: "已撤回" };
 
 export const initialPublishStore = (): PublishStore => ({
   teams: [{ id: "team-default", name: "我的团队", members: [{ id: ME, name: "我", role: "leader" }] }],
@@ -34,7 +37,16 @@ export function loadPublishStore(saved: unknown): PublishStore {
   const { teams, releases, actorId } = saved as Partial<PublishStore>;
   if (!Array.isArray(teams) || !Array.isArray(releases) || teams.length === 0) return initialPublishStore();
   const known = teams.some(team => team.members.some(member => member.id === actorId));
-  return { teams, releases, actorId: known && typeof actorId === "string" ? actorId : ME };
+  return { teams, releases: releases.map(upgradeRelease), actorId: known && typeof actorId === "string" ? actorId : ME };
+}
+
+/** Records saved under the earlier rules: a team release always waits for the leader, a release to specific people is never reviewed. */
+function upgradeRelease(saved: Release): Release {
+  const { miniProgram: _draft, ...release } = saved as Release & { miniProgram?: unknown };
+  if (release.scope === "team") return release.status === "shared" ? { ...release, status: "reviewing" } : release;
+  if (release.status === "withdrawn" || release.status === "shared") return release;
+  const { reason: _reason, reviewerId: _reviewer, listing: _listing, ...rest } = release;
+  return { ...rest, status: "shared" };
 }
 
 const findTeam = (store: PublishStore, teamId: string) => store.teams.find(team => team.id === teamId);
@@ -108,18 +120,18 @@ export function publishRelease(store: PublishStore, input: PublishInput, id: str
   const memberIds = input.scope === "members" ? [...new Set(input.memberIds)].filter(item => item !== store.actorId && !!memberOf(team, item)) : [];
   if (input.scope === "members" && memberIds.length === 0) return { error: "请至少选择一位可查看的成员" };
   const version = store.releases.filter(release => release.gameId === input.gameId).length + 1;
-  const release: Release = { id, gameId: input.gameId, title: input.title, version, teamId: team.id, authorId: store.actorId, scope: input.scope, memberIds, note, status: "shared", createdAt: now };
+  const release: Release = { id, gameId: input.gameId, title: input.title, version, teamId: team.id, authorId: store.actorId, scope: input.scope, memberIds, note, status: input.scope === "team" ? "reviewing" : "shared", createdAt: now };
   return { store: { ...store, releases: [release, ...store.releases] } };
 }
 
-/** The author and the team's leaders always see a release; otherwise the chosen audience decides. */
+/** Specific people: the author and the chosen members, no review. Whole team: the author and leaders at once, everyone else after the leader approves. */
 export function canViewRelease(store: PublishStore, release: Release, actorId: string): boolean {
   const team = findTeam(store, release.teamId);
   if (!memberOf(team, actorId)) return false;
   if (release.authorId === actorId) return true;
   if (release.status === "withdrawn") return false;
-  if (isLeader(team, actorId)) return true;
-  return release.scope === "team" || release.memberIds.includes(actorId);
+  if (release.scope === "members") return release.memberIds.includes(actorId);
+  return isLeader(team, actorId) || release.status === "approved";
 }
 
 export const visibleReleases = (store: PublishStore) => store.releases.filter(release => canViewRelease(store, release, store.actorId));
@@ -128,7 +140,7 @@ export function submitForReview(store: PublishStore, releaseId: string): Publish
   const release = store.releases.find(item => item.id === releaseId);
   if (!release) return { error: "发布记录不存在" };
   if (release.authorId !== store.actorId) return { error: "只有发布者可以提交审核" };
-  if (release.status !== "shared" && release.status !== "rejected") return { error: "当前状态不能提交审核" };
+  if (release.status !== "rejected") return { error: "当前状态不能提交审核" };
   const { reason: _reason, reviewerId: _reviewer, ...rest } = release;
   return { store: withRelease(store, { ...rest, status: "reviewing" }) };
 }
@@ -155,15 +167,37 @@ export function reviewRelease(store: PublishStore, releaseId: string, decision: 
 
 export type MiniProgramInput = { appId: string; version: string; category: string };
 
-/** Saves the WeChat mini program submission details only; nothing is sent to WeChat. */
-export function saveMiniProgramDraft(store: PublishStore, releaseId: string, input: MiniProgramInput, now: string): PublishResult {
+export const memberName = (store: PublishStore, teamId: string, id: string) => memberOf(findTeam(store, teamId), id)?.name ?? "已移除成员";
+
+/** Only a leader can ask for a team-visible game to go on the WeChat mini program shelf. Nothing is sent to WeChat. */
+export function applyListing(store: PublishStore, releaseId: string, input: MiniProgramInput, now: string): PublishResult {
   const release = store.releases.find(item => item.id === releaseId);
   if (!release) return { error: "发布记录不存在" };
-  if (release.status !== "approved") return { error: "组长审核通过后才能准备小程序提交" };
-  if (release.authorId !== store.actorId && !isLeader(findTeam(store, release.teamId), store.actorId)) return { error: "只有发布者或组长可以填写提交资料" };
+  if (release.scope !== "team" || release.status !== "approved") return { error: "组长审核通过、团队可见后才能申请上架" };
+  if (!isLeader(findTeam(store, release.teamId), store.actorId)) return { error: "只有组长可以申请上架微信小程序" };
+  if (release.listing?.status === "pending") return { error: "这款游戏已在等待上架审核" };
+  if (release.listing?.status === "approved") return { error: "这款游戏已通过上架审核" };
   const appId = input.appId.trim(), version = input.version.trim(), category = input.category.trim();
   if (!/^wx[0-9a-f]{16}$/.test(appId)) return { error: "AppID 应为 wx 开头的 18 位字符" };
   if (!/^\d+\.\d+\.\d+$/.test(version)) return { error: "版本号格式应为 1.0.0" };
   if (!category) return { error: "请填写服务类目" };
-  return { store: withRelease(store, { ...release, miniProgram: { appId, version, category, savedAt: now } }) };
+  return { store: withRelease(store, { ...release, listing: { appId, version, category, status: "pending", applicantId: store.actorId, appliedAt: now } }) };
+}
+
+/** The shelf review desk has no team identity in this walkthrough: whoever opens it decides. A refusal needs a reason. */
+export function reviewListing(store: PublishStore, releaseId: string, decision: "approve" | "reject", reason: string, now: string): PublishResult {
+  const release = store.releases.find(item => item.id === releaseId);
+  if (!release?.listing) return { error: "上架申请不存在" };
+  if (release.listing.status !== "pending") return { error: "这条申请已经处理过" };
+  const trimmed = reason.trim();
+  if (decision === "reject" && !trimmed) return { error: "请填写拒绝原因" };
+  if (trimmed.length > NOTE_MAX) return { error: `拒绝原因最多 ${NOTE_MAX} 个字` };
+  const { reason: _reason, ...listing } = release.listing;
+  return { store: withRelease(store, { ...release, listing: decision === "approve" ? { ...listing, status: "approved", reviewedAt: now } : { ...listing, status: "rejected", reviewedAt: now, reason: trimmed } }) };
+}
+
+/** Every listing request, waiting ones first, then newest first. */
+export function listingRecords(store: PublishStore): (Release & { listing: Listing })[] {
+  const rows = store.releases.filter((release): release is Release & { listing: Listing } => !!release.listing);
+  return rows.sort((a, b) => Number(b.listing.status === "pending") - Number(a.listing.status === "pending") || b.listing.appliedAt.localeCompare(a.listing.appliedAt));
 }

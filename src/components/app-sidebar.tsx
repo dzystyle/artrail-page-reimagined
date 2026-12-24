@@ -1,7 +1,9 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Search, PanelLeft, Rocket, MonitorPlay, Sparkles, MessageSquarePlus, Folder, Box, FolderPlus, FileText, Cloud, MessageCircle, Gamepad2, Loader, Gift, ChevronRight, MonitorSmartphone, Bell, Wrench } from "lucide-react";
+import { Search, PanelLeft, Rocket, MonitorPlay, Sparkles, MessageSquarePlus, Folder, Box, FolderPlus, FileText, Cloud, MessageCircle, Gamepad2, Loader, Gift, ChevronRight, MonitorSmartphone, Bell, Wrench, Store } from "lucide-react";
 import { WorkspaceSearch } from "@/components/workspace-search";
 import { SidebarTasks } from "@/components/sidebar-tasks";
+import { usePublishStore } from "@/hooks/use-publish-store";
+import { listingRecords } from "@/lib/game-publish";
 import { CreationUpdatesDialog } from "@/components/creation-updates-dialog";
 
 export function Logo({ className = "" }: { className?: string }) {
@@ -20,20 +22,21 @@ const nav = [
   // { icon: LayoutGrid, label: "画布" },
 ];
 const nav2 = [
+  { icon: Store, label: "小游戏上架", to: "/mini-games" as const },
   { icon: Folder, label: "资产" },
   { icon: Box, label: "Skill" },
   { icon: Wrench, label: "工具箱", to: "/toolbox" as const },
   // { icon: Puzzle, label: "插件", to: "/plugins" as const },
 ];
 
-function Item({ icon: Icon, label, badge, spin, to }: { icon: typeof Search; label: string; badge?: string; spin?: boolean; to?: "/" | "/plugins" | "/toolbox" }) {
+function Item({ icon: Icon, label, badge, spin, to }: { icon: typeof Search; label: string; badge?: string; spin?: boolean; to?: "/" | "/plugins" | "/toolbox" | "/mini-games" }) {
   const path = useRouterState({ select: (r) => r.location.pathname });
   const active = to !== undefined && path === to;
   const cls = `flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[15px] text-sidebar-foreground hover:bg-sidebar-accent ${active ? "bg-sidebar-accent font-semibold" : ""}`;
   const inner = (<>
       <Icon className={`size-[18px] shrink-0 ${spin ? "text-create" : ""}`} />
       <span className="truncate">{label}</span>
-      {badge && <span className="rounded-md bg-accent px-1.5 py-0.5 text-xs font-medium">{badge}</span>}
+      {badge && <span className="ml-auto rounded-md bg-accent px-1.5 py-0.5 text-xs font-medium">{badge}</span>}
   </>);
   return to ? <Link to={to} className={cls}>{inner}</Link> : <button className={cls}>{inner}</button>;
 }
@@ -49,6 +52,8 @@ function ProjectLink({ id, name, icon: Icon }: { id: string; name: string; icon:
 
 export function Sidebar() {
   const assetView = useRouterState({ select: (r) => r.location.pathname.startsWith("/projects/") && r.location.search["view"] === "assets" });
+  const { store } = usePublishStore();
+  const waiting = store ? listingRecords(store).filter(release => release.listing.status === "pending").length : 0;
   return (
     <aside className="hidden h-screen w-[333px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-2.5 lg:flex">
       <div className="flex h-[52px] items-center justify-between px-1.5">
@@ -66,7 +71,7 @@ export function Sidebar() {
           <Link key={n.label} to="/projects/$projectId" params={{ projectId: "new-hope" }} search={{ q: "", view: "assets" }} className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[15px] text-sidebar-foreground hover:bg-sidebar-accent ${assetView ? "bg-sidebar-accent font-semibold" : ""}`}>
             <Folder className="size-[18px] shrink-0" /><span>资产</span>
           </Link>
-        ) : <Item key={n.label} {...n} />)}</nav>
+        ) : <Item key={n.label} {...n} {...(n.label === "小游戏上架" && waiting > 0 ? { badge: `${waiting} 待审核` } : {})} />)}</nav>
       <p className="mt-5 px-2.5 py-2 text-sm text-muted-foreground">项目</p>
       <div className="space-y-[5px]">{([["new-hope", "NEW-HOPE", Rocket], ["f3fx", "F3/FX", Gamepad2], ["artrail", "ArTrail", MonitorPlay]] as const).map(([id, n, I]) => <ProjectLink key={id} id={id} name={n} icon={I} />)}</div>
       <p className="mt-5 px-2.5 py-2 text-sm text-muted-foreground">任务</p>
