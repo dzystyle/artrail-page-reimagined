@@ -21,6 +21,7 @@ export type Database = {
           message: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           blocked_status?: number | null
           id: string
@@ -44,6 +45,7 @@ export type Database = {
           name: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           game_id: string
@@ -79,6 +81,7 @@ export type Database = {
           id: string
           role: string
         }
+        ComputedFields: never
         Insert: {
           code?: string | null
           content: string
@@ -117,6 +120,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code?: string | null
           created_at?: string
