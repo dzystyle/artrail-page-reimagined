@@ -21,6 +21,7 @@ import { Route as PluginsRouteImport } from './routes/plugins'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ToolboxRouteImport } from './routes/toolbox'
 import { Route as GamesCategoryRouteImport } from './routes/games.$category'
+import { Route as PlayGameIdRouteImport } from './routes/play.$gameId'
 import { Route as ProjectsProjectIdRouteImport } from './routes/projects.$projectId'
 import { Route as WorksWorkIdRouteImport } from './routes/works.$workId'
 import { Route as ApiPublicAssetTemplateImageRouteImport } from './routes/api/public/asset-template-image'
@@ -87,6 +88,11 @@ const GamesCategoryRoute = GamesCategoryRouteImport.update({
   path: '/games/$category',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlayGameIdRoute = PlayGameIdRouteImport.update({
+  id: '/play/$gameId',
+  path: '/play/$gameId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjectsProjectIdRoute = ProjectsProjectIdRouteImport.update({
   id: '/projects/$projectId',
   path: '/projects/$projectId',
@@ -127,6 +133,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/toolbox': typeof ToolboxRoute
   '/games/$category': typeof GamesCategoryRoute
+  '/play/$gameId': typeof PlayGameIdRoute
   '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/works/$workId': typeof WorksWorkIdRoute
   '/api/public/asset-template-image': typeof ApiPublicAssetTemplateImageRoute
@@ -146,6 +153,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/toolbox': typeof ToolboxRoute
   '/games/$category': typeof GamesCategoryRoute
+  '/play/$gameId': typeof PlayGameIdRoute
   '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/works/$workId': typeof WorksWorkIdRoute
   '/api/public/asset-template-image': typeof ApiPublicAssetTemplateImageRoute
@@ -166,6 +174,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/toolbox': typeof ToolboxRoute
   '/games/$category': typeof GamesCategoryRoute
+  '/play/$gameId': typeof PlayGameIdRoute
   '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/works/$workId': typeof WorksWorkIdRoute
   '/api/public/asset-template-image': typeof ApiPublicAssetTemplateImageRoute
@@ -187,6 +196,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/toolbox'
     | '/games/$category'
+    | '/play/$gameId'
     | '/projects/$projectId'
     | '/works/$workId'
     | '/api/public/asset-template-image'
@@ -206,6 +216,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/toolbox'
     | '/games/$category'
+    | '/play/$gameId'
     | '/projects/$projectId'
     | '/works/$workId'
     | '/api/public/asset-template-image'
@@ -225,6 +236,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/toolbox'
     | '/games/$category'
+    | '/play/$gameId'
     | '/projects/$projectId'
     | '/works/$workId'
     | '/api/public/asset-template-image'
@@ -245,6 +257,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   ToolboxRoute: typeof ToolboxRoute
   GamesCategoryRoute: typeof GamesCategoryRoute
+  PlayGameIdRoute: typeof PlayGameIdRoute
   ProjectsProjectIdRoute: typeof ProjectsProjectIdRoute
   WorksWorkIdRoute: typeof WorksWorkIdRoute
   ApiPublicAssetTemplateImageRoute: typeof ApiPublicAssetTemplateImageRoute
@@ -338,6 +351,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GamesCategoryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/play/$gameId': {
+      id: '/play/$gameId'
+      path: '/play/$gameId'
+      fullPath: '/play/$gameId'
+      preLoaderRoute: typeof PlayGameIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projects/$projectId': {
       id: '/projects/$projectId'
       path: '/projects/$projectId'
@@ -389,6 +409,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   ToolboxRoute: ToolboxRoute,
   GamesCategoryRoute: GamesCategoryRoute,
+  PlayGameIdRoute: PlayGameIdRoute,
   ProjectsProjectIdRoute: ProjectsProjectIdRoute,
   WorksWorkIdRoute: WorksWorkIdRoute,
   ApiPublicAssetTemplateImageRoute: ApiPublicAssetTemplateImageRoute,

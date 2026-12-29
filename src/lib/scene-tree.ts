@@ -175,8 +175,15 @@ function select(id){selected=id&&byId[id]?id:null;
 if(selected&&!box){box=mark();box.style.border="2px dashed #38bdf8";box.style.boxShadow="0 0 0 1px rgba(0,0,0,.45)"}
 if(hover)hover.style.display="none";
 frame()}
+var rec=null;
+function say(m){m.source=SRC;parent.postMessage(m,"*")}
+function bigCanvas(){var all=document.getElementsByTagName("canvas"),best=null,area=0;for(var i=0;i<all.length;i++){var a=all[i].width*all[i].height;if(a>area){area=a;best=all[i]}}return best}
+function recStart(){if(rec&&rec.state!=="inactive")return;var cv=bigCanvas();if(!cv||!cv.captureStream||!window.MediaRecorder){say({type:"clip",error:"none"});return}
+try{var parts=[];var r=new MediaRecorder(cv.captureStream(30));r.ondataavailable=function(ev){if(ev.data&&ev.data.size)parts.push(ev.data)};r.onstop=function(){var type=r.mimeType||"video/webm";new Blob(parts,{type:type}).arrayBuffer().then(function(buf){parent.postMessage({source:SRC,type:"clip",mime:type,buffer:buf},"*",[buf])},function(){say({type:"clip",error:"blocked"})})};r.start(1000);rec=r;say({type:"clip",started:true})}catch(err){rec=null;say({type:"clip",error:"blocked"})}}
 addEventListener("message",function(e){if(e.source!==parent)return;var d=e.data;if(!d||d.source!==HOST)return;
 if(d.type==="request")post();
+else if(d.type==="capture"){var cv=bigCanvas();if(!cv)say({type:"shot",error:"none"});else{try{say({type:"shot",url:cv.toDataURL("image/png")})}catch(err){say({type:"shot",error:"blocked"})}}}
+else if(d.type==="record"){if(d.on===true)recStart();else if(rec&&rec.state!=="inactive")rec.stop()}
 else if(d.type==="select")select(typeof d.id==="string"?d.id:null);
 else if(d.type==="pick")setPick(d.on===true);
 else if(d.type==="patch"&&typeof d.id==="string"&&byId[d.id]&&d.patch&&typeof d.patch==="object"){var s=state[d.id]||(state[d.id]={});for(var k in d.patch){var v=d.patch[k];if(k==="visible"){if(typeof v==="boolean")s.visible=v}else if(k==="text"){var tn=typeof v==="string"?textOf(byId[d.id],d.id):null;if(tn){if(!texts[d.id])texts[d.id]={n:tn,o:tn.nodeValue};tn.nodeValue=v.slice(0,TMAX)}}else if(/^(x|y|rotation|scaleX|scaleY|anchorX|anchorY|opacity)$/.test(k)&&typeof v==="number"&&isFinite(v))s[k]=v}apply(byId[d.id],s);post()}

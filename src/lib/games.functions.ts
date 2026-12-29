@@ -40,6 +40,15 @@ export const getGame = createServerFn({ method: "GET" })
     return { game: { ...game, design: game.design as GameDesign | null }, assets: assets ?? [], messages: messages ?? [] };
   });
 
+/** Slim read for the phone play page: an unknown or malformed id is a missing game, not an error. */
+export const getPlayableGame = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ id: z.string().max(64) }).parse(d))
+  .handler(async ({ data }) => {
+    if (!z.string().uuid().safeParse(data.id).success) return null;
+    const { data: game } = await (await admin()).from("games").select("title, code, updated_at").eq("id", data.id).maybeSingle();
+    return game ? { title: game.title, code: game.code, updatedAt: game.updated_at } : null;
+  });
+
 export const listGames = createServerFn({ method: "GET" }).handler(async () => {
   const db = await admin();
   const { data, error } = await db.from("games").select("id, title, status, updated_at").order("updated_at", { ascending: false }).limit(50);
