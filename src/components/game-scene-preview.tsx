@@ -9,7 +9,7 @@ import { recordDisplay, snapshotDisplay, type CaptureFailure } from "@/lib/displ
 import { captureFileName, fitScale, formatClock, isPreviewHost, MAX_RECORD_SECONDS, parsePreviewEvent, playUrl, previewDevices, type Region } from "@/lib/game-preview";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { clampScenePatch, countSceneNodes, filterSceneTree, findSceneNode, MAX_SCENE_TEXT, parseScenePick, parseSceneTree, sceneAncestors, SCENE_HOST, sceneRows, withSceneBridge, type SceneNode, type ScenePatch } from "@/lib/scene-tree";
+import { clampScenePatch, countSceneNodes, filterSceneTree, findSceneNode, MAX_SCENE_TEXT, parseScenePick, parseSceneTree, sceneAncestors, SCENE_HOST, sceneRows, withReadableImages, withSceneBridge, type SceneNode, type ScenePatch } from "@/lib/scene-tree";
 
 type NumberKey = Exclude<keyof ScenePatch, "visible" | "text">;
 
@@ -54,7 +54,7 @@ export function GameScenePreview({ gameId, title, code, updatedAt, sceneSlot }: 
   const displayRecorder = useRef<{ stop: () => void } | null>(null);
   const device = previewDevices.find(item => item.id === deviceId) ?? null;
   const scale = device ? fitScale(box, device) : 1;
-  const srcDoc = useMemo(() => withSceneBridge(code), [code]);
+  const srcDoc = useMemo(() => withSceneBridge(withReadableImages(code)), [code]);
   const [open, setOpen] = useState(false);
   const [nodes, setNodes] = useState<SceneNode[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);

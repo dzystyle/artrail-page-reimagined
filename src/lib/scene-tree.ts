@@ -199,3 +199,15 @@ export function withSceneBridge(html: string): string {
   const at = html.toLowerCase().lastIndexOf("</body>");
   return at >= 0 ? html.slice(0, at) + tag + html.slice(at) : html + tag;
 }
+
+const readableImages = `(function(){var d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,"src");if(!d||!d.set||!d.get)return;var set=d.set,get=d.get;
+Object.defineProperty(HTMLImageElement.prototype,"src",{configurable:true,enumerable:d.enumerable,get:function(){return get.call(this)},set:function(v){try{if(!this.crossOrigin&&/^https:\\/\\/[a-z0-9-]+\\.supabase\\.co\\/storage\\//.test(String(v)))this.crossOrigin="anonymous"}catch(e){}set.call(this,v)}})})();`;
+
+/** Loads the game's stored art with cross-origin permission, before any game script runs, so the canvas stays readable for screenshots and recording. */
+export function withReadableImages(html: string): string {
+  const tag = `<script data-artrail-images>${readableImages}</` + "script>";
+  const at = /<head[^>]*>/i.exec(html) ?? /^\s*<!doctype[^>]*>/i.exec(html);
+  if (!at) return tag + html;
+  const end = at.index + at[0].length;
+  return html.slice(0, end) + tag + html.slice(end);
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampScenePatch, countSceneNodes, filterSceneTree, findSceneNode, parseScenePick, parseSceneTree, sceneAncestors, SCENE_SOURCE, sceneRows, withSceneBridge, type SceneNode } from "@/lib/scene-tree";
+import { clampScenePatch, countSceneNodes, filterSceneTree, findSceneNode, parseScenePick, parseSceneTree, sceneAncestors, SCENE_SOURCE, sceneRows, withReadableImages, withSceneBridge, type SceneNode } from "@/lib/scene-tree";
 
 const raw = (id: string, name: string, children: unknown[] = []) => ({ id, name, children });
 const tree = (): SceneNode[] => parseSceneTree({ source: SCENE_SOURCE, type: "tree", nodes: [raw("n1", "body", [raw("n2", "div#hud", [raw("n3", "button.start")]), raw("n4", "canvas#game")])] }) ?? [];
@@ -47,5 +47,13 @@ describe("场景树", () => {
     expect(result.replace(/<script data-artrail-scene>[\s\S]*?<\/script>/, "")).toBe(html);
     expect(result.endsWith("</script></body></html>")).toBe(true);
     expect(withSceneBridge("<canvas></canvas>").startsWith("<canvas></canvas><script data-artrail-scene>")).toBe(true);
+  });
+  it("在游戏脚本运行前注入图片读取许可，保证画面可截图和录屏", () => {
+    const html = "<!DOCTYPE html><html><head><title>t</title></head><body><script>new Image()</script></body></html>";
+    const result = withReadableImages(html);
+    expect(result.startsWith("<!DOCTYPE html><html><head><script data-artrail-images>")).toBe(true);
+    expect(result.indexOf("data-artrail-images")).toBeLessThan(result.indexOf("new Image()"));
+    expect(result.replace(/<script data-artrail-images>[\s\S]*?<\/script>/, "")).toBe(html);
+    expect(withReadableImages("<canvas></canvas>").startsWith("<script data-artrail-images>")).toBe(true);
   });
 });
